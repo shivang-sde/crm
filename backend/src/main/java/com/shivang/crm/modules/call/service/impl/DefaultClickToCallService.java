@@ -169,7 +169,7 @@ public class DefaultClickToCallService implements ClickToCallService {
 
         return ClickToCallResponse.builder()
             .callId(callId)
-            .externalCallId(null) // SellSpark does not return a call ID
+            .externalCallId(null) // provider does not return a call ID
             .status(status)
             .message(message)
             .call(callResponse)
@@ -214,7 +214,7 @@ public class DefaultClickToCallService implements ClickToCallService {
         CallProviderLink link = CallProviderLink.builder()
             .tenantId(tenantId)
             .call(callEntity)
-            .externalCallId(null) // SellSpark does not return an external call ID
+            .externalCallId(null) // Provider does not return an external call ID
             .correlationKey(callId.toString()) // CRM Call ID as correlation key
             .linkedAt(java.time.Instant.now())
             .createdBy(actorId)

@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import QueryProvider from "@/providers/query-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { PwaManager } from "@/components/pwa/PwaManager";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,11 +28,6 @@ export const metadata: Metadata = {
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-  },
-  appleWebApp: {
-    capable: true,
-    title: "Sellspark CRM",
-    statusBarStyle: "default",
   },
   formatDetection: {
     telephone: false,
@@ -64,7 +58,6 @@ export default function RootLayout({
           <TooltipProvider>
             {children}
           </TooltipProvider>
-          <PwaManager />
           <Toaster position="top-right" richColors />
         </QueryProvider>
       </body>

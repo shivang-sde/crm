@@ -50,12 +50,18 @@ export function PermissionMatrix({ catalog, draft, baseline = [], onScopeChange,
   catalog.forEach((p) => catalogByModuleAction.set(`${p.module}:${p.action}`, p));
 
   const modules = Array.from(new Set(catalog.map((p) => p.module))).sort();
-  const actions = Array.from(new Set(catalog.map((p) => p.action))).sort(
-    (a, b) =>
-      (ACTION_ORDER.indexOf(a) === -1 ? ACTION_ORDER.length : ACTION_ORDER.indexOf(a)) -
-        (ACTION_ORDER.indexOf(b) === -1 ? ACTION_ORDER.length : ACTION_ORDER.indexOf(b)) ||
-      a.localeCompare(b)
-  );
+  const actions = Array.from(
+  new Set(
+    catalog
+      .filter((p) => !["operations_read", "operations_write", "role_manage", "role_read", "settings", "user_manage"].includes(p.action))
+      .map((p) => p.action)
+  )
+).sort(
+  (a, b) =>
+    (ACTION_ORDER.indexOf(a) === -1 ? ACTION_ORDER.length : ACTION_ORDER.indexOf(a)) -
+      (ACTION_ORDER.indexOf(b) === -1 ? ACTION_ORDER.length : ACTION_ORDER.indexOf(b)) ||
+    a.localeCompare(b)
+);
 
   // Change indicator relative to the baseline: + added, ↑ raised, ↓ lowered.
   const diffIndicator = (permission: RolePermission): string | null => {

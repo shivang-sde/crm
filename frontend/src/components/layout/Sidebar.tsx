@@ -180,28 +180,7 @@ export function Sidebar({
               );
             })}
         </nav>
-
-        {/* 6. User Account Context Footer Panel */}
-        <div className="shrink-0 border-t border-slate-800 bg-slate-950/40 p-4">
-          <div className={`flex items-center justify-between gap-3 ${isCollapsed ? "flex-col" : ""}`}>
-            {!isCollapsed && user && (
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-sm font-medium text-slate-200 truncate">{user.name}</span>
-                <span className="text-xs text-slate-500 truncate">{user.email}</span>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={onLogout}
-              disabled={isLoggingOut}
-              className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-500/10 hover:text-rose-400 disabled:opacity-50"
-              aria-label="Log Out"
-              title="Log Out"
-            >
-              <LogOut className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
+       
       </aside>
     </>
   );
