@@ -47,6 +47,9 @@ public class CommercialApiKey {
     @Column(name = "key_prefix", nullable = false, length = 12)
     private String keyPrefix; // first 8 chars for lookup
 
+    @Column(name = "scope", nullable = false, length = 64)
+    private String scope; // e.g. "directory-read"
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;

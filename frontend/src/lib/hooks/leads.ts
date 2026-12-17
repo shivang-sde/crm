@@ -113,6 +113,9 @@ export function useConvertLead() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["leads", id] });
+      queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      queryClient.invalidateQueries({ queryKey: ["deals"] });
       toast.success("Lead converted successfully");
     },
     onError: (error: { response?: { data?: { error?: { message?: string } } } }) =>

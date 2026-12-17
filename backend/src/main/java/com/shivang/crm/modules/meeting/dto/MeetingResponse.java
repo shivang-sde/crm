@@ -94,4 +94,27 @@ public class MeetingResponse {
 
     @Schema(description = "Timestamp when meeting was last updated")
     private Instant updatedAt;
+
+    // ── Connect integration state (Phase 5.4) ────────────────────────────────
+
+    @Schema(description = "Stable Connect external reference (CRM-MEET-<uuid>), null when not created in Connect")
+    private String connectExternalRef;
+
+    @Schema(description = "Connect meeting id, null when Connect has no meeting for this record")
+    private String connectMeetingId;
+
+    @Schema(description = "Connect join URL. Contains no token; the person still signs in or uses the guest flow in Connect")
+    private String connectJoinUrl;
+
+    @Schema(description = "Connect status: scheduled | live | ended | cancelled. Null when not synced")
+    private String connectStatus;
+
+    @Schema(description = "Integration state: NONE | PENDING | SYNCED | SYNC_FAILED")
+    private Meeting.IntegrationStatus integrationStatus;
+
+    @Schema(description = "Last safe Connect sync error, shown only so users see the failure instead of false success")
+    private String integrationError;
+
+    @Schema(description = "Last successful sync with Connect")
+    private Instant lastSyncedAt;
 }

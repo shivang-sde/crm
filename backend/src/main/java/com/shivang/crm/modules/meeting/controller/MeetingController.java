@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shivang.crm.modules.auth.security.TenantContext;
+import com.shivang.crm.modules.meeting.connect.MeetingConnectService;
 import com.shivang.crm.modules.meeting.dto.MeetingCreateRequest;
 import com.shivang.crm.modules.meeting.dto.MeetingResponse;
 import com.shivang.crm.modules.meeting.dto.MeetingUpdateRequest;
@@ -70,6 +71,38 @@ public class MeetingController {
         UUID userId = tenantContext.getUserId();
         MeetingResponse response = meetingService.updateMeeting(id, tenantId, userId, request);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<MeetingResponse> cancelMeeting(@PathVariable UUID id) {
+        return ResponseEntity.ok(meetingService.cancelMeeting(id, tenantContext.getTenantId(), tenantContext.getUserId()));
+    }
+
+    @PostMapping("/{id}/connect/retry")
+    public ResponseEntity<MeetingResponse> retryConnectSync(@PathVariable UUID id) {
+        return ResponseEntity.ok(meetingService.retryConnectSync(id, tenantContext.getTenantId(), tenantContext.getUserId()));
+    }
+
+    public record InvitationBody(String participantKind, String participantType, String participantSourceUserId, String email, String name) { }
+
+    @GetMapping("/{id}/invitations")
+    public ResponseEntity<java.util.List<MeetingService.MeetingConnectInvitationResponse>> listInvitations(@PathVariable UUID id) {
+        return ResponseEntity.ok(meetingService.listInvitations(id, tenantContext.getTenantId(), tenantContext.getUserId()));
+    }
+
+    @PostMapping("/{id}/invitations")
+    public ResponseEntity<MeetingService.MeetingConnectInvitationResponse> createInvitation(@PathVariable UUID id, @RequestBody InvitationBody body) {
+        String kind = body.participantKind() != null ? body.participantKind() : body.participantType();
+        String requestKind = kind;
+        // Connect participantType values: guest | internal.
+        MeetingConnectService.InvitationRequest request = new MeetingConnectService.InvitationRequest(
+                requestKind, body.participantSourceUserId(), body.email(), body.name());
+        return ResponseEntity.ok(meetingService.createInvitation(id, tenantContext.getTenantId(), tenantContext.getUserId(), request));
+    }
+
+    @DeleteMapping("/{id}/invitations/{externalRef}")
+    public ResponseEntity<MeetingService.MeetingConnectInvitationResponse> revokeInvitation(@PathVariable UUID id, @PathVariable String externalRef) {
+        return ResponseEntity.ok(meetingService.revokeInvitation(id, tenantContext.getTenantId(), tenantContext.getUserId(), externalRef));
     }
 
     @DeleteMapping("/{id}") 

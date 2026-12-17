@@ -70,6 +70,15 @@ public class RbacFilter extends OncePerRequestFilter {
     private static final Set<String> OPERATOR_TOOLS_EXCLUDED_PREFIXES = Set.of(
             "/api/v1/operations");
 
+    // CRM -> Connect handoff and its read-only status. URL-derived RBAC would
+    // resolve this prefix to a "connect" permission module that does not exist
+    // in the catalog, denying every caller (including tenant administrators).
+    // Both handlers authorize explicitly: they require an authenticated
+    // principal and can only act for that principal's own server-resolved
+    // user/tenant, so no caller can name another user or organisation.
+    private static final Set<String> CONNECT_EXCLUDED_PREFIXES = Set.of(
+            "/api/v1/connect");
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
             HttpServletResponse response,
@@ -112,6 +121,14 @@ public class RbacFilter extends OncePerRequestFilter {
         // the prefix. Every other app surface derives a permission from the path.
         if (isOperatorToolsPath(request)) {
             log.debug("Skipping URL-derived RBAC for operator tools path: {}", request.getRequestURI());
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // Connect handoff/status carry their own authenticated, self-scoped
+        // authorization (see CONNECT_EXCLUDED_PREFIXES).
+        if (isConnectPath(request)) {
+            log.debug("Skipping URL-derived RBAC for connect path: {}", request.getRequestURI());
             filterChain.doFilter(request, response);
             return;
         }
@@ -230,6 +247,10 @@ public class RbacFilter extends OncePerRequestFilter {
         return OPERATOR_TOOLS_EXCLUDED_PREFIXES.stream().anyMatch(path::startsWith);
     }
 
+    private boolean isConnectPath(HttpServletRequest request) {
+        return CONNECT_EXCLUDED_PREFIXES.stream().anyMatch(request.getRequestURI()::startsWith);
+    }
+
     private ModuleAction extractModuleAction(String path, String method) {
 
         // Special handling for role endpoints
@@ -279,6 +300,8 @@ public class RbacFilter extends OncePerRequestFilter {
         };
 
         // Handle special actions from URL patterns
+        if (path.contains("/invitations"))
+            action = "invite";
         if (path.contains("/assign"))
             action = "assign";
         if (path.contains("/export"))

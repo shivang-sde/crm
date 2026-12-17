@@ -60,16 +60,16 @@ public class UserManagementService {
         if ("SUPERADMIN".equals(role)) {
 
             users = search == null || search.isBlank()
-                    ? userRepository.findAll(pageable)
-                    : userRepository.searchAll(search, pageable);
+                    ? userRepository.findAllByDeletedFalse(pageable)
+                    : userRepository.searchAllAndDeletedFalse(search, pageable);
 
         } else if ("RESELLER".equals(role)) {
 
             users = search == null || search.isBlank()
-                    ? userRepository.findByResellerId(
+                    ? userRepository.findByResellerIdAndDeletedFalse(
                             currentUserId,
                             pageable)
-                    : userRepository.findByResellerIdAndSearch(
+                    : userRepository.findByResellerIdAndSearchAndDeletedFalse(
                             currentUserId,
                             search,
                             pageable);
@@ -84,10 +84,10 @@ public class UserManagementService {
         
 
             users = search == null || search.isBlank()
-                    ? userRepository.findByTenantId(
+                    ? userRepository.findByTenantIdAndDeletedFalse(
                             tenantContext.getTenantId(),
                             pageable)
-                    : userRepository.findByTenantIdAndEmailContainingIgnoreCase(
+                    : userRepository.findByTenantIdAndEmailContainingIgnoreCaseAndDeletedFalse(
                             tenantContext.getTenantId(),
                             search,
                             pageable);
@@ -113,6 +113,9 @@ public class UserManagementService {
 
     public UserResponse getUser(UUID userId) {
         User user = resolveAccessibleUser(userId);
+        if (user.isDeleted()) {
+            throw new ResourceNotFoundException("User", userId.toString());
+        }
         return toUserResponse(user);
     }
 
@@ -271,7 +274,28 @@ public class UserManagementService {
     public void deleteUser(UUID userId) {
         User user = resolveAccessibleUser(userId);
 
-        userRepository.delete(user);
+        // Soft delete: preserve historical business records and retain a
+        // synchronization event (deleted + deletedAt + updatedAt) for the
+        // CRM directory exporter. Repeated deletions are idempotent.
+        if (user.isDeleted()) {
+            return;
+        }
+
+        UUID actorId = currentUserIdOrNull();
+        user.softDelete(actorId);
+        // A deleted user must not be able to authenticate or appear as active.
+        user.setIsActive(false);
+        userRepository.save(user);
+    }
+
+    private UUID currentUserIdOrNull() {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null || authentication.getPrincipal() == null) return null;
+            return UUID.fromString((String) authentication.getPrincipal());
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     /**

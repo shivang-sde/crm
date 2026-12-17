@@ -1,3 +1,5 @@
+import { DealCreateRequest } from "./deals";
+
 export type LeadFieldType =
   | "TEXT"
   | "TEXTAREA"
@@ -75,10 +77,15 @@ export interface LeadUpdateRequest {
   customData?: Record<string, unknown>;
 }
 
+export type LeadConvertDealRequest = Omit<DealCreateRequest, "accountId" | "contactId" | "leadId" | "name"> & {
+  name?: string;
+};
+
 export interface LeadConvertRequest {
   accountId?: string;
   contactId?: string;
   createDeal?: boolean;
+  deal?: LeadConvertDealRequest;
   dealName?: string;
   dealAmount?: number;
 }

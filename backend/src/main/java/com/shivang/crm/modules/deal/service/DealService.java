@@ -117,12 +117,21 @@ public class DealService {
         // Set stage
         if (request.getStageId() != null) {
             DealStage stage = dealStageRepository.findByIdAndTenantId(request.getStageId(), tenantId)
-                .orElseThrow(() -> new RuntimeException("Stage not found"));
+                .orElseThrow(() -> new BusinessException("INVALID_STAGE", "Deal stage not found"));
             deal.setStage(stage);
         } else {
-            // Use default stage if not provided
+            // Pipeline config decides the entry stage. A configured default is
+            // preferred; otherwise the first OPEN stage by display order is the
+            // same "default open stage" expressed by the pipeline itself. Never
+            // fall back to an arbitrary stage, because a first stage could be
+            // CLOSED_WON and silently provision entitlements.
             DealStage defaultStage = dealStageRepository.findByTenantIdAndIsDefault(tenantId, true)
-                .orElseThrow(() -> new RuntimeException("No default stage found for tenant"));
+                .filter(this::isLiveOpenStage)
+                .or(() -> dealStageRepository.findFirstByTenantIdAndRecordCategoryOrderByDisplayOrder(
+                        tenantId, RecordCategory.OPEN))
+                .filter(this::isLiveOpenStage)
+                .orElseThrow(() -> new BusinessException("DEAL_STAGE_NOT_CONFIGURED",
+                        "No open deal stage is configured for this tenant. Add one under Deals > Settings before creating a deal."));
             deal.setStage(defaultStage);
         }
 
@@ -1147,6 +1156,12 @@ public class DealService {
 
     private boolean shouldProvisionEntitlements(RecordCategory previousCategory, RecordCategory newCategory) {
         return previousCategory != RecordCategory.CLOSED_WON && newCategory == RecordCategory.CLOSED_WON;
+    }
+
+    private boolean isLiveOpenStage(DealStage stage) {
+        return stage != null
+                && RecordCategory.OPEN.equals(stage.getRecordCategory())
+                && !stage.isDeleted();
     }
 
     /**

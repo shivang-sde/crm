@@ -45,6 +45,59 @@ export function useUpdateMeeting() {
   });
 }
 
+export function useCancelMeeting() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => meetingApi.cancelMeeting(id),
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ['meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['meeting', id] });
+    },
+  });
+}
+
+export function useRetryConnectSync() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => meetingApi.retryConnectSync(id),
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ['meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['meeting', id] });
+    },
+  });
+}
+
+export function useMeetingInvitations(id: string, enabled = true) {
+  return useQuery({
+    queryKey: ['meeting-invitations', id],
+    queryFn: () => meetingApi.listInvitations(id),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useCreateMeetingInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, request }: { id: string; request: Parameters<typeof meetingApi.createInvitation>[1] }) =>
+      meetingApi.createInvitation(id, request),
+    onSuccess: (_data, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ['meeting-invitations', id] });
+    },
+  });
+}
+
+export function useRevokeMeetingInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, externalRef }: { id: string; externalRef: string }) =>
+      meetingApi.revokeInvitation(id, externalRef),
+    onSuccess: (_data, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ['meeting-invitations', id] });
+      queryClient.invalidateQueries({ queryKey: ['meeting', id] });
+    },
+  });
+}
+
 export function useDeleteMeeting() {
   const queryClient = useQueryClient();
 

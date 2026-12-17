@@ -35,6 +35,15 @@ public class CommercialIntegrationAuthFilter extends OncePerRequestFilter {
     private static final String HEADER_ALT = "X-Commercial-Token";
     private static final String COMMERCIAL_PREFIX = "/api/v1/integrations/commercial/";
 
+    /**
+     * The directory export endpoint has its own dedicated credential header. It is
+     * scoped (directory-read) and validated independently by DirectoryExportService,
+     * so it is accepted as the integration credential for that endpoint only.
+     */
+    private static final String HEADER_DIRECTORY_KEY = "X-CRM-Directory-Key";
+    private static final String DIRECTORY_EXPORT_PATH =
+            "/api/v1/integrations/commercial/directory/export";
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -54,6 +63,16 @@ public class CommercialIntegrationAuthFilter extends OncePerRequestFilter {
 
         // For commercial integration endpoints, try API-key auth first
         String rawKey = extractKey(request);
+
+        // The directory export endpoint accepts its dedicated credential in place of
+        // the generic integration key. Validation below is identical (hash lookup +
+        // active flag) and the tenant is still derived from the key, never the request.
+        if ((rawKey == null || rawKey.isBlank()) && DIRECTORY_EXPORT_PATH.equals(path)) {
+            String directoryKey = request.getHeader(HEADER_DIRECTORY_KEY);
+            if (directoryKey != null && !directoryKey.isBlank()) {
+                rawKey = directoryKey.trim();
+            }
+        }
 
         if (rawKey == null || rawKey.isBlank()) {
             // Allow JWT for CRM user viewing PDF via GET /integrations/commercial/documents/* (no API key)
@@ -77,7 +96,7 @@ public class CommercialIntegrationAuthFilter extends OncePerRequestFilter {
             return;
         }
 
-        Optional<CommercialApiKey> validated = apiKeyService.validate(rawKey);
+        Optional<CommercialApiKey> validated = apiKeyService.validate(rawKey, null);
         if (validated.isEmpty()) {
             log.warn("Commercial integration auth failure: invalid API key for path {}", path);
             writeUnauthorized(response, request, "Invalid integration API key");

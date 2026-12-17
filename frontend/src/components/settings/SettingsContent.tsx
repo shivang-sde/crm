@@ -17,6 +17,7 @@ const SECTION_LABELS: Record<string, string> = {
   "/settings/http-connections": "Settings / HTTP Connections",
   "/settings/http-credentials": "Settings / HTTP Credentials",
   "/settings/demo-data": "Settings / Demo Workspace",
+  "/settings/integrations/connect": "Settings / Integrations / Allatone Connect",
   "/settings/integrations/commercial-integration": "Settings / Integrations / Commercial Integration",
   "/settings/integrations/feedback-requests": "Settings / Integrations / Feedback Requests",
   "/admin/settings": "Settings / Administration / Organization",

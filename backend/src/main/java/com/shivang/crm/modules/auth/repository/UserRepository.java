@@ -64,6 +64,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
          WHERE u.tenantId = :tenantId
          AND r.name = 'MANAGER'
          AND u.isActive = true
+         AND u.deleted = false
       """)
       List<User> findManagers(UUID tenantId);
 
@@ -85,8 +86,20 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                             FROM User u
                             JOIN Tenant t ON t.id = u.tenantId
                             WHERE t.resellerId = :resellerId
+                              AND u.deleted = false
                         """)
         Page<User> findByResellerId(
+                        @Param("resellerId") UUID resellerId,
+                        Pageable pageable);
+
+        @Query("""
+                            SELECT u
+                            FROM User u
+                            JOIN Tenant t ON t.id = u.tenantId
+                            WHERE t.resellerId = :resellerId
+                              AND u.deleted = false
+                        """)
+        Page<User> findByResellerIdAndDeletedFalse(
                         @Param("resellerId") UUID resellerId,
                         Pageable pageable);
 
@@ -100,22 +113,71 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                                  OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :search, '%'))
                                  OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :search, '%'))
                               )
+                              AND u.deleted = false
                         """)
         Page<User> findByResellerIdAndSearch(
                         @Param("resellerId") UUID resellerId,
                         @Param("search") String search,
                         Pageable pageable);
 
+        @Query("""
+                            SELECT u
+                            FROM User u
+                            JOIN Tenant t ON t.id = u.tenantId
+                            WHERE t.resellerId = :resellerId
+                              AND (
+                                    LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))
+                                 OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :search, '%'))
+                                 OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :search, '%'))
+                              )
+                              AND u.deleted = false
+                        """)
+        Page<User> findByResellerIdAndSearchAndDeletedFalse(
+                        @Param("resellerId") UUID resellerId,
+                        @Param("search") String search,
+                        Pageable pageable);
+
         Page<User> findAll(Pageable pageable);
+
+        List<User> findByTenantIdOrderByIdAsc(UUID tenantId);
+
+        Page<User> findByTenantIdAndDeletedFalse(UUID tenantId, Pageable pageable);
+
+        Page<User> findByTenantIdAndEmailContainingIgnoreCaseAndDeletedFalse(UUID tenantId, String email, Pageable pageable);
+
+        Page<User> findAllByDeletedFalse(Pageable pageable);
 
         @Query("""
                             SELECT u
                             FROM User u
-                            WHERE LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))
-                               OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :search, '%'))
-                               OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :search, '%'))
+                            WHERE u.tenantId = :tenantId
+                              AND u.id > :lastId
+                            ORDER BY u.id ASC
+                        """)
+        Page<User> findByTenantIdAndAfterId(UUID tenantId, UUID lastId,                        Pageable pageable);
+
+                @Query("""
+            SELECT u
+            FROM User u
+            WHERE (LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :search, '%')))
+               AND u.deleted = false
                         """)
         Page<User> searchAll(
                         @Param("search") String search,
                         Pageable pageable);
+
+        @Query("""
+            SELECT u
+            FROM User u
+            WHERE (LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :search, '%')))
+               AND u.deleted = false
+                        """)
+        Page<User> searchAllAndDeletedFalse(
+                        @Param("search") String search,
+                        Pageable pageable);
+
 }

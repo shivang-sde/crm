@@ -1,7 +1,10 @@
 'use client';
 
 import { useRouter, useParams } from 'next/navigation';
-import { useMeeting } from '@/lib/hooks/meetings';
+import { useMeeting, useCancelMeeting, useRetryConnectSync, useMeetingInvitations, useCreateMeetingInvitation, useRevokeMeetingInvitation } from '@/lib/hooks/meetings';
+import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { usePermissions } from '@/lib/hooks/usePermissions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,9 +21,17 @@ export default function MeetingDetailPage() {
   const params = useParams<{ id?: string | string[] }>();
   const rawId = params?.id;
   const id = typeof rawId === 'string' ? rawId : rawId?.[0] ?? '';
-  const { canEditMeetings, canDeleteMeetings } = usePermissions();
+  const { canEditMeetings, canDeleteMeetings, canInviteMeetings } = usePermissions();
   const { data: meeting, isLoading } = useMeeting(id);
   const deleteMeeting = useDeleteMeeting();
+  const cancelMeeting = useCancelMeeting();
+  const retrySync = useRetryConnectSync();
+  const { data: invitations } = useMeetingInvitations(id, !!canInviteMeetings);
+  const createInvitation = useCreateMeetingInvitation();
+  const revokeInvitation = useRevokeMeetingInvitation();
+  const [guestEmail, setGuestEmail] = useState('');
+  const [guestName, setGuestName] = useState('');
+  const [internalUserId, setInternalUserId] = useState('');
   const { resolveUserName } = useUserLookup();
 
   if (isLoading) {
@@ -50,6 +61,36 @@ export default function MeetingDetailPage() {
     }
   };
 
+  const handleCancel = async () => {
+    if (!confirm('Cancel this meeting in Connect and in CRM?')) return;
+    try { await cancelMeeting.mutateAsync(id); toast.success('Meeting cancelled'); }
+    catch { toast.error('Connect did not cancel this meeting; CRM was not changed'); }
+  };
+  const handleRetry = async () => {
+    try {
+      const updated = await retrySync.mutateAsync(id);
+      if (updated.integrationStatus === 'SYNC_FAILED') toast.error(updated.integrationError || 'Sync still failing');
+      else toast.success('Synced to Connect');
+    } catch { toast.error('Retry failed'); }
+  };
+  const handleInviteGuest = async () => {
+    try {
+      const inv = await createInvitation.mutateAsync({ id, request: { participantKind: 'guest', email: guestEmail, name: guestName || undefined } });
+      toast.success(inv.guestJoinUrl ? 'Guest invitation created' : 'Guest invitation created');
+      setGuestEmail(''); setGuestName('');
+    } catch { toast.error('Could not create guest invitation'); }
+  };
+  const handleInviteInternal = async () => {
+    try {
+      await createInvitation.mutateAsync({ id, request: { participantKind: 'internal', participantSourceUserId: internalUserId } });
+      toast.success('Internal invitation created'); setInternalUserId('');
+    } catch { toast.error('Could not create internal invitation'); }
+  };
+  const handleRevoke = async (ref: string) => {
+    try { await revokeInvitation.mutateAsync({ id, externalRef: ref }); toast.success('Invitation revoked'); }
+    catch { toast.error('Could not revoke invitation'); }
+  };
+
   const statusColors: Record<string, string> = {
     PLANNED: 'bg-blue-100 text-blue-800',
     HELD: 'bg-green-100 text-green-800',
@@ -72,6 +113,17 @@ export default function MeetingDetailPage() {
           <h1 className="text-3xl font-bold tracking-tight">{meeting.subject}</h1>
         </div>
         <div className="flex items-center gap-2">
+          {canEditMeetings && meeting.connectJoinUrl && meeting.status !== 'CANCELLED' && (
+            <Button onClick={() => window.open(meeting.connectJoinUrl, '_blank', 'noopener,noreferrer')}>
+              Join meeting
+            </Button>
+          )}
+          {canEditMeetings && meeting.meetingType === 'VIDEO' && meeting.integrationStatus === 'SYNC_FAILED' && (
+            <Button variant="outline" onClick={handleRetry} disabled={retrySync.isPending}>Retry sync</Button>
+          )}
+          {canEditMeetings && meeting.status === 'PLANNED' && meeting.meetingType === 'VIDEO' && (
+            <Button variant="outline" onClick={handleCancel} disabled={cancelMeeting.isPending}>Cancel</Button>
+          )}
           {canEditMeetings && (
             <Button variant="outline" onClick={() => router.push(`/meetings/${id}/edit`)}>
               <Pencil className="mr-2 h-4 w-4" />
@@ -173,6 +225,35 @@ export default function MeetingDetailPage() {
           </CardHeader>
           <CardContent>
             <p className="text-sm whitespace-pre-wrap">{meeting.agenda}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {canInviteMeetings && meeting.meetingType === 'VIDEO' && meeting.connectMeetingId && (
+        <Card>
+          <CardHeader><CardTitle>Invitations</CardTitle><CardDescription>Invite guests or team members through Connect. The guest link is shown only here.</CardDescription></CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div><Label>Guest email</Label><Input value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} placeholder="name@example.com" /></div>
+              <div><Label>Guest name</Label><Input value={guestName} onChange={(e) => setGuestName(e.target.value)} /></div>
+              <div className="flex items-end"><Button onClick={handleInviteGuest} disabled={!guestEmail || createInvitation.isPending}>Invite guest</Button></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><Label>CRM user ID (internal)</Label><Input value={internalUserId} onChange={(e) => setInternalUserId(e.target.value)} placeholder="User UUID" /></div>
+              <div className="flex items-end"><Button variant="outline" onClick={handleInviteInternal} disabled={!internalUserId || createInvitation.isPending}>Invite internal user</Button></div>
+            </div>
+            <div className="space-y-2">
+              {(invitations ?? []).map((inv) => (
+                <div key={inv.externalInvitationRef} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                  <div>
+                    <p>{inv.participantKind === 'guest' ? (inv.email || inv.name || 'Guest') : (inv.participantSourceUserId || 'Internal')} · {inv.status || 'active'}</p>
+                    {inv.guestJoinUrl && inv.status !== 'revoked' && <p className="break-all text-xs text-muted-foreground">{inv.guestJoinUrl}</p>}
+                  </div>
+                  {inv.status !== 'revoked' && <Button size="sm" variant="outline" onClick={() => handleRevoke(inv.externalInvitationRef)}>Revoke</Button>}
+                </div>
+              ))}
+              {(invitations ?? []).length === 0 && <p className="text-sm text-muted-foreground">No invitations yet.</p>}
+            </div>
           </CardContent>
         </Card>
       )}

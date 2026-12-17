@@ -35,6 +35,7 @@ const WORKSPACE_ITEMS: SettingsNavItemConfig[] = [
 ];
 
 const INTEGRATIONS_ITEMS: SettingsNavItemConfig[] = [
+  { href: "/settings/integrations/connect", label: "Allatone Connect", description: "Open Connect and review which integration capabilities are configured." },
   { href: "/settings/integrations/commercial-integration", label: "Commercial Integration", description: "Connect quotation/invoice platform via API key." },
   { href: "/settings/integrations/feedback-requests", label: "Feedback Requests", description: "Ticket feedback links and trusted feedback API documentation." },
 ];

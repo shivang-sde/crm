@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OfferingCombobox, OfferingOption } from "@/components/deals/OfferingCombobox";
 
 import { DealLineItemCreateRequest } from "@/types/deal-line-items";
 
@@ -27,9 +28,10 @@ export const emptyLineItemDraft: InitialLineItemDraft = {
 interface InitialLineItemsEditorProps {
   drafts: InitialLineItemDraft[];
   onChange: (drafts: InitialLineItemDraft[]) => void;
-  offerings: Array<{ id: string; name: string }>;
+  offerings: OfferingOption[];
   required?: boolean;
   error?: string;
+  disabled?: boolean;
 }
 
 /**
@@ -50,6 +52,7 @@ export function InitialLineItemsEditor({
   offerings,
   required = false,
   error,
+  disabled = false,
 }: InitialLineItemsEditorProps) {
   const update = (index: number, patch: Partial<InitialLineItemDraft>) => {
     onChange(drafts.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)));
@@ -59,94 +62,140 @@ export function InitialLineItemsEditor({
 
   const remove = (index: number) => onChange(drafts.filter((_, i) => i !== index));
 
+  const selectedOfferings = drafts
+    .map((draft) => offerings.find((offering) => offering.id === draft.offeringId))
+    .filter((offering): offering is OfferingOption => Boolean(offering));
+
+  const hasLines = selectedOfferings.length > 0;
+  const currencies = new Set(selectedOfferings.map((offering) => offering.currencyCode ?? ""));
+  const mixedCurrencies = currencies.size > 1;
+  const total = drafts.reduce(
+    (sum, draft) =>
+      sum + draft.quantity * draft.unitPrice - draft.discountAmount + draft.taxAmount,
+    0
+  );
+
   return (
-    <div className="space-y-3 border-t pt-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-semibold">Initial line items{required ? " *" : ""}</h3>
-          <p className="text-sm text-muted-foreground">
-            Created together with the deal. A won deal requires at least one line so its
-            entitlements can be provisioned in the same transaction.
+          <h3 className="font-semibold">Line items{required ? " *" : ""}</h3>
+          <p className="text-muted-foreground text-sm">
+            {required
+              ? "A won deal needs at least one line so its entitlements can be provisioned in the same transaction."
+              : "Optional. When present, the deal value is calculated from these lines."}
           </p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={add}>
+        <Button type="button" variant="outline" size="sm" onClick={add} disabled={disabled}>
           <Plus className="mr-2 h-4 w-4" /> Add line
         </Button>
       </div>
 
       {drafts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No line items.</p>
+        <p className="text-muted-foreground text-sm">No line items.</p>
       ) : (
-        drafts.map((draft, index) => (
-          <div
-            key={index}
-            className="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-5"
-          >
-            <div className="space-y-2 md:col-span-2">
-              <Label className="text-xs">Offering</Label>
-              <select
-                value={draft.offeringId}
-                onChange={(event) => update(index, { offeringId: event.target.value })}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="">Select an offering</option>
-                {offerings.map((offering) => (
-                  <option key={offering.id} value={offering.id}>
-                    {offering.name}
-                  </option>
-                ))}
-              </select>
+        drafts.map((draft, index) => {
+          const offering = offerings.find((item) => item.id === draft.offeringId);
+          return (
+            <div key={index} className="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-5">
+              <div className="space-y-2 md:col-span-2">
+                <Label className="text-xs">Offering</Label>
+                <OfferingCombobox
+                  offerings={offerings}
+                  value={draft.offeringId || undefined}
+                  disabled={disabled}
+                  onChange={(offeringId) => {
+                    const selected = offerings.find((item) => item.id === offeringId);
+                    update(index, {
+                      offeringId,
+                      unitPrice: selected?.defaultPrice ?? 0,
+                    });
+                  }}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Quantity</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={draft.quantity}
+                  disabled={disabled}
+                  onChange={(event) => update(index, { quantity: Number(event.target.value) })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Unit price</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={draft.unitPrice}
+                  disabled={disabled}
+                  onChange={(event) => update(index, { unitPrice: Number(event.target.value) })}
+                />
+                {offering?.currencyCode && (
+                  <p className="text-muted-foreground text-xs">{offering.currencyCode}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Discount amount</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={draft.discountAmount}
+                  disabled={disabled}
+                  onChange={(event) => update(index, { discountAmount: Number(event.target.value) })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Tax amount</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={draft.taxAmount}
+                  disabled={disabled}
+                  onChange={(event) => update(index, { taxAmount: Number(event.target.value) })}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2 md:col-span-5">
+                <p className="text-muted-foreground text-xs">
+                  Line total:{" "}
+                  {(
+                    draft.quantity * draft.unitPrice -
+                    draft.discountAmount +
+                    draft.taxAmount
+                  ).toFixed(2)}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => remove(index)}
+                  disabled={disabled}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" /> Remove line
+                </Button>
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label className="text-xs">Quantity</Label>
-              <Input
-                type="number"
-                min="0"
-                step="1"
-                value={draft.quantity}
-                onChange={(event) => update(index, { quantity: Number(event.target.value) })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs">Unit price</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={draft.unitPrice}
-                onChange={(event) => update(index, { unitPrice: Number(event.target.value) })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs">Discount amount</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={draft.discountAmount}
-                onChange={(event) => update(index, { discountAmount: Number(event.target.value) })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs">Tax amount</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={draft.taxAmount}
-                onChange={(event) => update(index, { taxAmount: Number(event.target.value) })}
-              />
-            </div>
-            <div className="flex justify-end md:col-span-5">
-              <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)}>
-                <Trash2 className="mr-2 h-4 w-4" /> Remove line
-              </Button>
-            </div>
-          </div>
-        ))
+          );
+        })
       )}
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {hasLines && (
+        <div className="flex items-center justify-between border-t pt-3 text-sm">
+          <span className="text-muted-foreground">Calculated deal value</span>
+          <span className="font-medium">
+            {mixedCurrencies
+              ? "Mixed currencies — fix before saving"
+              : `${currencies.values().next().value ?? ""} ${total.toFixed(2)}`}
+          </span>
+        </div>
+      )}
+
+      {error && <p className="text-destructive text-sm">{error}</p>}
     </div>
   );
 }

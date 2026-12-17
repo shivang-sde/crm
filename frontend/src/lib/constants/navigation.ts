@@ -272,7 +272,7 @@ export function getNavigationItems(role: string | null, permissions?: Map<string
       { name: "Users", href: "/users", icon: Users, show: true },
       { name: "Roles", href: "/roles", icon: Shield, show: true },
       { name: "Tenants", href: "/tenants", icon: Building, show: true },
-      { name: "Resellers", href: "/reseller", icon: Users, show: true },
+      // { name: "Resellers", href: "/reseller", icon: Users, show: true },
     ];
   }
 

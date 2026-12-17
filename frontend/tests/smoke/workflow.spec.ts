@@ -13,7 +13,7 @@ test.describe('@smoke Lead -> Workflow -> Task', () => {
     await page.getByLabel('Email Address').fill(testUser.email);
     await page.getByLabel('Password').fill(testUser.password);
     await page.getByRole('button', { name: 'Sign In' }).click();
-    await expect(page).toHaveURL(/\/home/, { timeout: 15000 });
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
 
     const testLead = {
       firstName: 'Workflow',
@@ -68,7 +68,7 @@ test.describe('@smoke Lead -> Workflow -> Task', () => {
     await page.getByLabel('Email Address').fill(testUser.email);
     await page.getByLabel('Password').fill(testUser.password);
     await page.getByRole('button', { name: 'Sign In' }).click();
-    await expect(page).toHaveURL(/\/home/, { timeout: 15000 });
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
 
     const testLead = {
       firstName: 'UIWorkflow',

@@ -271,6 +271,28 @@ dealService.createDeal(tenantId, actorId, request(openStage, line(offering.getId
     }
 
     @Test
+    void missingDefaultStageFallsBackToTheFirstOpenStage() {
+        when(stageRepository.findByTenantIdAndIsDefault(tenantId, true)).thenReturn(Optional.empty());
+        when(stageRepository.findFirstByTenantIdAndRecordCategoryOrderByDisplayOrder(tenantId, RecordCategory.OPEN))
+                .thenReturn(Optional.of(openStage));
+
+        dealService.createDeal(tenantId, actorId, request(null));
+
+        assertThat(savedCategories).containsExactly(RecordCategory.OPEN);
+    }
+
+    @Test
+    void whenNoOpenStageExistsCreationFailsWithAnActionableError() {
+        when(stageRepository.findByTenantIdAndIsDefault(tenantId, true)).thenReturn(Optional.empty());
+        when(stageRepository.findFirstByTenantIdAndRecordCategoryOrderByDisplayOrder(tenantId, RecordCategory.OPEN))
+                .thenReturn(Optional.empty());
+
+        code(catchThrowable(() -> dealService.createDeal(tenantId, actorId, request(null))),
+                "DEAL_STAGE_NOT_CONFIGURED");
+        verify(dealRepository, never()).save(any());
+    }
+
+    @Test
     void openDealWithSeveralInitialLineItemsCreatesAllOfThem() {
         Offering first = liveOffering("USD");
         Offering second = liveOffering("EUR");

@@ -46,6 +46,14 @@ export interface MeetingResponse {
   createdBy: string;
   updatedBy?: string;
 
+  connectExternalRef?: string;
+  connectMeetingId?: string;
+  connectJoinUrl?: string;
+  connectStatus?: string;
+  integrationStatus?: 'NONE' | 'PENDING' | 'SYNCED' | 'SYNC_FAILED';
+  integrationError?: string;
+  lastSyncedAt?: string;
+
   createdAt: string;
   updatedAt: string;
 }

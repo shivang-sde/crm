@@ -9,9 +9,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.shivang.crm.modules.auth.security.TenantContext;
+import com.shivang.crm.modules.meeting.connect.ConnectMeetingInvitation;
+import com.shivang.crm.modules.meeting.connect.MeetingConnectService;
 import com.shivang.crm.modules.meeting.dto.MeetingCreateRequest;
 import com.shivang.crm.modules.meeting.dto.MeetingResponse;
 import com.shivang.crm.modules.meeting.dto.MeetingUpdateRequest;
@@ -45,6 +50,7 @@ public class MeetingService {
     private final ReminderPlanningService reminderPlanningService;
     private final RecurrenceScheduleService recurrenceScheduleService;
     private final CanonicalCrmEventPublisher canonicalCrmEventPublisher;
+    private final MeetingConnectService meetingConnectService;
 
     private final TenantContext tenantContext;
 
@@ -90,6 +96,14 @@ public class MeetingService {
                 .build();
 
         Meeting savedMeeting = meetingRepository.save(meeting);
+        boolean isVideo = savedMeeting.getMeetingType() == Meeting.MeetingType.VIDEO;
+        if (isVideo) {
+            // Ref and PENDING must commit before the Connect call, so a crash
+            // after this save can be recovered by the same ref.
+            savedMeeting.setConnectExternalRef(MeetingConnectService.externalRefFor(savedMeeting.getId()));
+            savedMeeting.setIntegrationStatus(Meeting.IntegrationStatus.PENDING);
+            savedMeeting = meetingRepository.save(savedMeeting);
+        }
         if (savedMeeting.getRecurrence() != null) {
             recurrenceScheduleService.upsertSchedule(
                     tenantId,
@@ -116,6 +130,25 @@ public class MeetingService {
             eventMetadata
         );
 
+        if (isVideo) {
+            UUID meetingId = savedMeeting.getId();
+            // The outer transaction is still open at this point. Run the
+            // Connect call only after it commits, exactly once. A rollback
+            // skips the call, so no phantom Connect meeting is created.
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        meetingConnectService.syncCreate(meetingId, tenantId, userId);
+                    }
+                });
+            } else {
+                meetingConnectService.syncCreate(meetingId, tenantId, userId);
+            }
+            savedMeeting.setIntegrationStatus(Meeting.IntegrationStatus.PENDING);
+            return toResponse(meetingRepository.findByIdAndTenantIdAndDeletedFalse(meetingId, tenantId)
+                    .orElse(savedMeeting));
+        }
         return toResponse(savedMeeting);
     }
 
@@ -200,6 +233,14 @@ public class MeetingService {
 
         // Update fields
         Meeting.MeetingStatus previousStatus = meeting.getStatus();
+        Meeting.MeetingType previousType = meeting.getMeetingType();
+        boolean typeChangeToNonVideo = request.getMeetingType() != null
+                && request.getMeetingType() != Meeting.MeetingType.VIDEO
+                && meeting.getConnectMeetingId() != null;
+        if (typeChangeToNonVideo) {
+            throw new com.shivang.crm.shared.exception.BusinessException("MEETING_TYPE_LOCKED",
+                    "This video meeting already exists in Connect and cannot become a non-video meeting. Cancel it in Connect first.");
+        }
         if (request.getSubject() != null) {
             meeting.setSubject(request.getSubject());
         }
@@ -284,6 +325,30 @@ public class MeetingService {
         reminderPlanningService.planForMeeting(updatedMeeting);
         log.info("Updated meeting {} for tenant {}", id, tenantId);
 
+        if (updatedMeeting.getMeetingType() == Meeting.MeetingType.VIDEO
+                && updatedMeeting.getConnectExternalRef() != null) {
+            boolean scheduleChanged = request.getSubject() != null
+                    || request.getDescription() != null
+                    || request.getStartTime() != null
+                    || request.getEndTime() != null;
+            if (updatedMeeting.getConnectMeetingId() == null) {
+                try {
+                    Meeting synced = meetingConnectService.retrySync(id, tenantId, userId);
+                    updatedMeeting.setConnectMeetingId(synced.getConnectMeetingId());
+                    updatedMeeting.setConnectJoinUrl(synced.getConnectJoinUrl());
+                    updatedMeeting.setConnectStatus(synced.getConnectStatus());
+                    updatedMeeting.setConnectVersion(synced.getConnectVersion());
+                    updatedMeeting.setIntegrationStatus(synced.getIntegrationStatus());
+                    updatedMeeting.setIntegrationError(synced.getIntegrationError());
+                    updatedMeeting.setLastSyncedAt(synced.getLastSyncedAt());
+                } catch (Exception ignored) {
+                    // retrySync stores SYNC_FAILED itself; local edit stays.
+                }
+            } else if (scheduleChanged) {
+                meetingConnectService.syncUpdate(updatedMeeting, tenantId, userId, true);
+            }
+        }
+
         if (updatedMeeting.getStatus() != previousStatus) {
             Map<String, Object> eventMetadata = new HashMap<>();
             if (previousStatus != null) {
@@ -302,6 +367,98 @@ public class MeetingService {
         }
 
         return toResponse(updatedMeeting);
+    }
+
+    /**
+     * Phase 5.4-C pool fix: this entry point runs WITHOUT a transaction
+     * (NOT_SUPPORTED overrides the class-level @Transactional), so no pooled
+     * connection is held while meetingConnectService.cancelMeeting waits on
+     * Connect HTTP. Each repository call inside runs in its own short
+     * transaction; the durable cancel intent is committed by
+     * ConnectMeetingOperationTx before any HTTP call. Previously the
+     * class-level transaction stayed open across the remote call and, with
+     * the nested REQUIRES_NEW writes also needing connections, four
+     * concurrent cancels exhausted the 5-connection pool (45 s timeouts,
+     * HTTP 500) while still producing the correct final state.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public MeetingResponse cancelMeeting(UUID id, UUID tenantId, UUID userId) {
+        Meeting meeting = findMeetingByIdAndTenant(id, tenantId);
+        if (!hasWritePermission(meeting, userId, tenantId)) {
+            throw new PermissionDeniedException("No permission to cancel this meeting");
+        }
+        if (meeting.getMeetingType() == Meeting.MeetingType.VIDEO && meeting.getConnectExternalRef() != null) {
+            // Phase 5.4-C pool fix: finish and commit this unit of work
+            // before the Connect HTTP call, so no pooled connection is held
+            // while waiting on Connect. meetingConnectService.cancelMeeting
+            // records the durable intent in its own transaction first.
+            Meeting cancelled = meetingConnectService.cancelMeeting(id, tenantId, userId);
+            recurrenceScheduleService.deactivateSchedule(tenantId, ReminderSourceType.MEETING, id);
+            return toResponse(cancelled);
+        }
+        meeting.cancel(userId);
+        Meeting saved = meetingRepository.save(meeting);
+        recurrenceScheduleService.deactivateSchedule(tenantId, ReminderSourceType.MEETING, id);
+        return toResponse(saved);
+    }
+
+    /** Phase 5.4-C pool fix: same treatment as cancelMeeting — retrySync performs remote HTTP, so run without a held transaction/connection. Repository calls keep their own short transactions. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public MeetingResponse retryConnectSync(UUID id, UUID tenantId, UUID userId) {
+        Meeting meeting = findMeetingByIdAndTenant(id, tenantId);
+        if (!hasWritePermission(meeting, userId, tenantId)) {
+            throw new PermissionDeniedException("No permission to retry sync for this meeting");
+        }
+        if (meeting.getMeetingType() != Meeting.MeetingType.VIDEO) {
+            throw new com.shivang.crm.shared.exception.BusinessException("NOT_A_VIDEO_MEETING", "Only video meetings sync to Connect.");
+        }
+        Meeting synced = meetingConnectService.retrySync(id, tenantId, userId);
+        return toResponse(synced);
+    }
+
+    public List<MeetingConnectInvitationResponse> listInvitations(UUID id, UUID tenantId, UUID userId) {
+        Meeting meeting = findMeetingByIdAndTenant(id, tenantId);
+        if (!permissionEvaluatorService.hasPermission(tenantId, userId, "meeting:invite")) {
+            throw new PermissionDeniedException("No permission to view meeting invitations");
+        }
+        assertMeetingInScope(recordScopeGuard.requireScope(tenantId, userId, "meeting", "write"), meeting, userId, tenantId);
+        return meetingConnectService.listInvitations(id, tenantId).stream()
+                .map(MeetingService::toInvitationResponse).toList();
+    }
+
+    public MeetingConnectInvitationResponse createInvitation(UUID id, UUID tenantId, UUID userId,
+            MeetingConnectService.InvitationRequest request) {
+        Meeting meeting = findMeetingByIdAndTenant(id, tenantId);
+        if (!permissionEvaluatorService.hasPermission(tenantId, userId, "meeting:invite")) {
+            throw new PermissionDeniedException("No permission to invite meeting participants");
+        }
+        if (!hasWritePermission(meeting, userId, tenantId)) {
+            throw new PermissionDeniedException("No permission to invite to this meeting");
+        }
+        ConnectMeetingInvitation row = meetingConnectService.createInvitation(id, tenantId, userId, request);
+        return toInvitationResponse(row);
+    }
+
+    public MeetingConnectInvitationResponse revokeInvitation(UUID id, UUID tenantId, UUID userId, String externalRef) {
+        Meeting meeting = findMeetingByIdAndTenant(id, tenantId);
+        if (!permissionEvaluatorService.hasPermission(tenantId, userId, "meeting:invite")) {
+            throw new PermissionDeniedException("No permission to revoke meeting invitations");
+        }
+        if (!hasWritePermission(meeting, userId, tenantId)) {
+            throw new PermissionDeniedException("No permission to revoke invitations for this meeting");
+        }
+        ConnectMeetingInvitation row = meetingConnectService.revokeInvitation(id, tenantId, userId, externalRef);
+        return toInvitationResponse(row);
+    }
+
+    public record MeetingConnectInvitationResponse(
+            String externalInvitationRef, String participantKind, String participantSourceUserId,
+            String email, String name, String status, String connectInvitationId, String guestJoinUrl) { }
+
+    static MeetingConnectInvitationResponse toInvitationResponse(ConnectMeetingInvitation row) {
+        return new MeetingConnectInvitationResponse(
+                row.getExternalInvitationRef(), row.getParticipantKind(), row.getParticipantSourceUserId(),
+                row.getEmail(), row.getName(), row.getStatus(), row.getConnectInvitationId(), row.getGuestJoinUrl());
     }
 
     public void deleteMeeting(UUID id, UUID tenantId, UUID userId) {
@@ -370,6 +527,14 @@ public class MeetingService {
                 .createdAt(meeting.getCreatedAt())
                 .updatedAt(meeting.getUpdatedAt())
                 .createdBy(meeting.getCreatedBy())
+                .updatedBy(meeting.getUpdatedBy())
+                .connectExternalRef(meeting.getConnectExternalRef())
+                .connectMeetingId(meeting.getConnectMeetingId())
+                .connectJoinUrl(meeting.getConnectJoinUrl())
+                .connectStatus(meeting.getConnectStatus())
+                .integrationStatus(meeting.getIntegrationStatus())
+                .integrationError(meeting.getIntegrationError())
+                .lastSyncedAt(meeting.getLastSyncedAt())
                 .build();
 
         return response;

@@ -224,6 +224,19 @@ integration:
   security:
     encryption-key: ${INTEGRATION_ENCRYPTION_KEY:XKM1/RmCg8xvU/iYTEY81mZUgZDWeHxwH3Cpqwz1D2w=}
 
+# Connect meeting service API (Phase 5.4). Credentials come only from the
+# environment as a JSON map of CRM tenant UUID to tenant-bound credential.
+# The lifecycle poller stays off until an operator enables it deliberately.
+connect:
+  meetings:
+    base-url: ${CONNECT_MEETING_BASE_URL:https://connect.sellspark.in}
+    credentials-json: ${CONNECT_MEETING_CREDENTIALS:}
+    default-timezone: ${CONNECT_MEETING_TIMEZONE:Asia/Kolkata}
+    poll:
+      enabled: ${CONNECT_MEETING_POLL_ENABLED:false}
+      fixed-delay-ms: ${CONNECT_MEETING_POLL_DELAY_MS:60000}
+      batch-size: ${CONNECT_MEETING_POLL_BATCH_SIZE:50}
+
 # ── Server ──
 server:
   port: 8080

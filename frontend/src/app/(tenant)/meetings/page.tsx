@@ -12,8 +12,10 @@ import MeetingDataTable, {
 } from '@/components/meetings/MeetingDataTable';
 
 import {
+  useCancelMeeting,
   useDeleteMeeting,
   useMeetings,
+  useRetryConnectSync,
 } from '@/lib/hooks/meetings';
 import { usePermissions } from '@/lib/hooks/usePermissions';
 
@@ -39,6 +41,8 @@ export default function MeetingsPage() {
 
   const { data, isLoading } = useMeetings(filters);
   const deleteMeeting = useDeleteMeeting();
+  const cancelMeeting = useCancelMeeting();
+  const retrySync = useRetryConnectSync();
 
   if (!canViewMeetings) {
     return (
@@ -86,6 +90,29 @@ export default function MeetingsPage() {
     }
   };
 
+  const handleCancelMeeting = async (meeting: MeetingResponse) => {
+    if (!window.confirm(`Cancel "${meeting.subject}"? This also cancels it in Connect.`)) return;
+    try {
+      await cancelMeeting.mutateAsync(meeting.id);
+      toast.success('Meeting cancelled');
+    } catch {
+      toast.error('Could not cancel this meeting in Connect. The CRM meeting was not changed.');
+    }
+  };
+
+  const handleRetrySync = async (meeting: MeetingResponse) => {
+    try {
+      const updated = await retrySync.mutateAsync(meeting.id);
+      if (updated.integrationStatus === 'SYNC_FAILED') {
+        toast.error(updated.integrationError || 'Sync still failing');
+      } else {
+        toast.success('Meeting synced to Connect');
+      }
+    } catch {
+      toast.error('Retry failed');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -123,6 +150,8 @@ export default function MeetingsPage() {
         onView={handleViewMeeting}
         onEdit={handleEditMeeting}
         onDelete={handleDeleteMeeting}
+        onCancel={canEditMeetings ? handleCancelMeeting : undefined}
+        onRetrySync={canEditMeetings ? handleRetrySync : undefined}
       />
     </div>
   );

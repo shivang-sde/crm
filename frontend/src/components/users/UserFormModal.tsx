@@ -308,11 +308,13 @@ export function UserFormModal({
                             Loading roles...
                           </SelectItem>
                         ) : (
-                          roles?.map((role) => (
-                            <SelectItem key={role.id} value={role.id}>
-                              {role.name}
-                            </SelectItem>
-                          ))
+                          roles
+  ?.filter((role) => role.name?.toLowerCase() !== "superadmin")
+  .map((role) => (
+    <SelectItem key={role.id} value={role.id}>
+      {role.name}
+    </SelectItem>
+  ))
                         )}
                       </SelectContent>
                     </Select>

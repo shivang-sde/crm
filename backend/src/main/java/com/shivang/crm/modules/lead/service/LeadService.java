@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -16,11 +17,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.shivang.crm.modules.account.dto.AccountCreateRequest;
 import com.shivang.crm.modules.account.dto.AccountResponse;
+import com.shivang.crm.modules.account.entity.Account;
+import com.shivang.crm.modules.account.repository.AccountRepository;
 import com.shivang.crm.modules.account.service.AccountService;
 import com.shivang.crm.modules.activity.service.ActivityService;
 import com.shivang.crm.modules.auth.repository.UserRepository;
 import com.shivang.crm.modules.contact.dto.ContactCreateRequest;
 import com.shivang.crm.modules.contact.dto.ContactResponse;
+import com.shivang.crm.modules.contact.entity.Contact;
+import com.shivang.crm.modules.contact.repository.ContactRepository;
 import com.shivang.crm.modules.contact.service.ContactService;
 import com.shivang.crm.modules.deal.dto.DealCreateRequest;
 import com.shivang.crm.modules.deal.service.DealService;
@@ -59,6 +64,8 @@ public class LeadService {
 
     private final AccountService accountService;
     private final ContactService contactService;
+    private final AccountRepository accountRepository;
+    private final ContactRepository contactRepository;
     private final DealService dealService;
     private final ActivityService activityService;
     private final EntityHistoryService HistoryService;
@@ -530,13 +537,25 @@ public class LeadService {
         leadRepository.save(lead);
     }
 
-    @Transactional
+    /**
+     * Convert a lead into an account/contact, optionally creating one deal.
+     *
+     * <p>Account/contact lookup reuses what already exists (selected records, a
+     * contact with the lead's email, an account with the lead's company name)
+     * before creating anything. Without that, a retry after an earlier partial
+     * conversion would fail forever on the duplicate account/contact checks.
+     *
+     * <p>The explicit rollback rule overrides the class-level
+     * {@code noRollbackFor = BusinessException}: account, contact, deal, lead and
+     * audit events are one unit, so a rejected deal cannot leave a half-converted
+     * lead behind.
+     */
+    @Transactional(rollbackFor = Exception.class)
     public LeadConvertResponse convertLead(UUID id, UUID tenantId, UUID userId, LeadConvertRequest request) {
         log.info("Converting lead: {} for tenant: {}", id, tenantId);
 
-
         Lead lead = leadRepository.findByIdAndTenantId(id, tenantId)
-            .orElseThrow(() -> new RuntimeException("Lead not found"));
+            .orElseThrow(() -> new BusinessException("LEAD_NOT_FOUND", "Lead not found"));
 
         String convertScope = recordScopeGuard.requireScope(tenantId, userId, "lead", "write");
         recordScopeGuard.assertWithinOwnerCreatorScope(
@@ -550,35 +569,76 @@ public class LeadService {
             request = LeadConvertRequest.builder().build();
         }
 
-        AccountResponse accountResponse = null;
-        ContactResponse contactResponse = null;
+        UUID accountId = request.getAccountId();
+        UUID contactId = request.getContactId();
+        boolean accountCreated = false;
+        boolean contactCreated = false;
 
-        if (request.getAccountId() != null) {
-            accountResponse = accountService.getAccountById(request.getAccountId(), tenantId);
+        // Explicit selections still go through the services so their record scope
+        // is enforced. The lookups below are tenant-scoped auto-reuse.
+        if (accountId != null) {
+            accountService.getAccountById(accountId, tenantId);
         }
 
-        if (request.getContactId() != null) {
-            contactResponse = contactService.getContactById(request.getContactId(), tenantId);
-            if (accountResponse == null) {
-                accountResponse = accountService.getAccountById(contactResponse.getAccountId(), tenantId);
-            } else if (contactResponse.getAccountId() != null
-                && !contactResponse.getAccountId().equals(accountResponse.getId())) {
+        if (contactId != null) {
+            ContactResponse selectedContact = contactService.getContactById(contactId, tenantId);
+            if (accountId != null && !accountId.equals(selectedContact.getAccountId())) {
                 throw new BusinessException("CONTACT_ACCOUNT_MISMATCH", "Selected contact does not belong to the selected account");
+            }
+            if (accountId == null) {
+                accountId = selectedContact.getAccountId();
+            }
+        } else if (lead.getEmail() != null && !lead.getEmail().isBlank()) {
+            // A previous conversion attempt (or an import) may already have
+            // created this contact. Reusing it is what makes retries safe.
+            Optional<Contact> existingContact = contactRepository
+                .findByTenantIdAndEmailIgnoreCaseAndDeletedFalse(tenantId, lead.getEmail().trim());
+            if (existingContact.isPresent()) {
+                Contact contact = existingContact.get();
+                if (accountId != null && !accountId.equals(contact.getAccountId())) {
+                    throw new BusinessException("CONTACT_ACCOUNT_MISMATCH",
+                        "A contact with this lead's email already belongs to a different account");
+                }
+                contactId = contact.getId();
+                accountId = contact.getAccountId();
             }
         }
 
-        if (accountResponse == null) {
+        if (contactId == null && lead.getPhone() != null && !lead.getPhone().isBlank()) {
+            Optional<Contact> existingContact = contactRepository
+                .findByTenantIdAndPhoneAndDeletedFalse(tenantId, lead.getPhone().trim());
+            if (existingContact.isPresent()) {
+                Contact contact = existingContact.get();
+                if (accountId != null && !accountId.equals(contact.getAccountId())) {
+                    throw new BusinessException("CONTACT_ACCOUNT_MISMATCH",
+                        "A contact with this lead's phone already belongs to a different account");
+                }
+                contactId = contact.getId();
+                accountId = contact.getAccountId();
+            }
+        }
+
+        if (accountId == null) {
+            accountId = accountRepository
+                .findByTenantIdAndNameIgnoreCaseAndDeletedFalse(tenantId, resolveAccountName(lead))
+                .map(Account::getId)
+                .orElse(null);
+        }
+
+        if (accountId == null) {
             AccountCreateRequest accountRequest = AccountCreateRequest.builder()
-                .name(lead.getCompany() != null && !lead.getCompany().isBlank() ? lead.getCompany() : lead.getFullName())
+                .name(resolveAccountName(lead))
                 .ownerUserId(lead.getOwnerId())
                 .leadId(lead.getId())
                 .build();
-            accountResponse = accountService.createAccount(tenantId, userId, accountRequest);
+            AccountResponse createdAccount = accountService.createAccount(tenantId, userId, accountRequest);
+            accountId = createdAccount.getId();
+            accountCreated = true;
         }
 
-        if (contactResponse == null) {
+        if (contactId == null) {
             ContactCreateRequest contactRequest = ContactCreateRequest.builder()
-                .accountId(accountResponse.getId())
+                .accountId(accountId)
                 .firstName(lead.getFirstName())
                 .lastName(lead.getLastName())
                 .email(lead.getEmail())
@@ -586,21 +646,38 @@ public class LeadService {
                 .ownerUserId(lead.getOwnerId())
                 .leadId(lead.getId())
                 .build();
-            contactResponse = contactService.createContact(tenantId, userId, contactRequest);
+            ContactResponse createdContact = contactService.createContact(tenantId, userId, contactRequest);
+            contactId = createdContact.getId();
+            contactCreated = true;
         }
 
         UUID dealId = null;
-        if (Boolean.TRUE.equals(request.getCreateDeal())) {
-            DealCreateRequest dealRequest = DealCreateRequest.builder()
-                .name(resolveDealName(lead, request.getDealName()))
-                .accountId(accountResponse.getId())
-                .contactId(contactResponse.getId())
-                .leadId(lead.getId())
-                .amount(request.getDealAmount())
-                .ownerUserId(lead.getOwnerId())
-                .leadSource(lead.getSource() != null ? lead.getSource().getName() : null)
-                .description("Deal created from lead conversion")
-                .build();
+        boolean createDeal = request.getDeal() != null || Boolean.TRUE.equals(request.getCreateDeal());
+        if (createDeal) {
+            DealCreateRequest dealRequest = request.getDeal() != null
+                ? request.getDeal()
+                : DealCreateRequest.builder().build();
+
+            if (dealRequest.getName() == null || dealRequest.getName().isBlank()) {
+                dealRequest.setName(resolveDealName(lead, request.getDealName()));
+            }
+            // Provenance wins over anything the client put in the nested payload.
+            dealRequest.setAccountId(accountId);
+            dealRequest.setContactId(contactId);
+            dealRequest.setLeadId(lead.getId());
+            if (dealRequest.getOwnerUserId() == null) {
+                dealRequest.setOwnerUserId(lead.getOwnerId());
+            }
+            if (dealRequest.getAmount() == null) {
+                dealRequest.setAmount(request.getDealAmount());
+            }
+            if (dealRequest.getLeadSource() == null || dealRequest.getLeadSource().isBlank()) {
+                dealRequest.setLeadSource(lead.getSource() != null ? lead.getSource().getName() : null);
+            }
+            if (dealRequest.getDescription() == null || dealRequest.getDescription().isBlank()) {
+                dealRequest.setDescription("Deal created from lead conversion");
+            }
+
             com.shivang.crm.modules.deal.dto.DealResponse dealResponse =
                 dealService.createDeal(tenantId, userId, dealRequest);
             dealId = dealResponse.getId();
@@ -611,19 +688,19 @@ public class LeadService {
                 "DEAL_CREATED_FROM_LEAD",
                 "Deal created from lead conversion",
                 userId,
-                Map.of("leadId", lead.getId(), "accountId", accountResponse.getId(), "contactId", contactResponse.getId()));
+                Map.of("leadId", lead.getId(), "accountId", accountId, "contactId", contactId));
         }
 
         lead.setIsConverted(true);
         lead.setConvertedAt(Instant.now());
-        lead.setConvertedAccountId(accountResponse.getId());
-        lead.setConvertedContactId(contactResponse.getId());
+        lead.setConvertedAccountId(accountId);
+        lead.setConvertedContactId(contactId);
         lead.setUpdatedBy(userId);
         leadRepository.save(lead);
 
         Map<String, Object> metadata = new HashMap<>();
-        metadata.put("accountId", accountResponse.getId());
-        metadata.put("contactId", contactResponse.getId());
+        metadata.put("accountId", accountId);
+        metadata.put("contactId", contactId);
         if (dealId != null) {
             metadata.put("dealId", dealId);
         }
@@ -632,8 +709,8 @@ public class LeadService {
         activityService.logActivity(tenantId, lead.getId(), "LEAD", "CONVERTED", "Lead converted to account and contact", userId, metadata);
 
         Map<String, Object> eventMetadata = new HashMap<>();
-        eventMetadata.put("accountId", accountResponse.getId().toString());
-        eventMetadata.put("contactId", contactResponse.getId().toString());
+        eventMetadata.put("accountId", accountId.toString());
+        eventMetadata.put("contactId", contactId.toString());
         if (dealId != null) {
             eventMetadata.put("dealId", dealId.toString());
         }
@@ -647,19 +724,25 @@ public class LeadService {
             eventMetadata
         );
 
-        if (request.getAccountId() == null) {
-            activityService.logActivity(tenantId, accountResponse.getId(), "ACCOUNT", "ACCOUNT_CREATED_FROM_LEAD", "Account created from lead", userId, Map.of("leadId", lead.getId()));
+        if (accountCreated) {
+            activityService.logActivity(tenantId, accountId, "ACCOUNT", "ACCOUNT_CREATED_FROM_LEAD", "Account created from lead", userId, Map.of("leadId", lead.getId()));
         }
-        if (request.getContactId() == null) {
-            activityService.logActivity(tenantId, contactResponse.getId(), "CONTACT", "CONTACT_CREATED_FROM_LEAD", "Contact created from lead", userId, Map.of("leadId", lead.getId()));
+        if (contactCreated) {
+            activityService.logActivity(tenantId, contactId, "CONTACT", "CONTACT_CREATED_FROM_LEAD", "Contact created from lead", userId, Map.of("leadId", lead.getId()));
         }
 
         return LeadConvertResponse.builder()
             .leadId(lead.getId())
-            .accountId(accountResponse.getId())
-            .contactId(contactResponse.getId())
+            .accountId(accountId)
+            .contactId(contactId)
             .dealId(dealId)
             .build();
+    }
+
+    private String resolveAccountName(Lead lead) {
+        return lead.getCompany() != null && !lead.getCompany().isBlank()
+            ? lead.getCompany().trim()
+            : lead.getFullName();
     }
 
     private String resolveDealName(Lead lead, String requestedName) {

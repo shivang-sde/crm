@@ -25,6 +25,13 @@ public class CommercialApiKeyService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int KEY_BYTES = 32;
 
+    /**
+     * Scope granted when the caller does not specify one. The admin key endpoints
+     * delegate without a scope, and commercial_integration_api_keys.scope is NOT NULL.
+     * 'directory-read' is the only scope the integration currently issues.
+     */
+    public static final String DEFAULT_SCOPE = "directory-read";
+
     public static String sha256Hex(String raw) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -40,7 +47,8 @@ public class CommercialApiKeyService {
     }
 
     @Transactional
-    public GeneratedKey generateOrRotate(UUID tenantId) {
+    public GeneratedKey generateOrRotate(UUID tenantId, String scope) {
+        String effectiveScope = (scope == null || scope.isBlank()) ? DEFAULT_SCOPE : scope;
         String rawKey = generateRawKey();
         String hash = sha256Hex(rawKey);
         String pfx = prefix(rawKey);
@@ -49,6 +57,7 @@ public class CommercialApiKeyService {
         if (existing != null) {
             existing.setKeyHash(hash);
             existing.setKeyPrefix(pfx);
+            existing.setScope(effectiveScope);
             existing.setIsActive(true);
             repository.save(existing);
             log.info("Rotated commercial API key for tenant {}", tenantId);
@@ -57,6 +66,7 @@ public class CommercialApiKeyService {
                 .tenantId(tenantId)
                 .keyHash(hash)
                 .keyPrefix(pfx)
+                .scope(effectiveScope)
                 .isActive(true)
                 .build();
             repository.save(key);
@@ -73,11 +83,17 @@ public class CommercialApiKeyService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<CommercialApiKey> validate(String rawKey) {
+    public Optional<CommercialApiKey> validate(String rawKey, String expectedScope) {
         if (rawKey == null || rawKey.isBlank()) return Optional.empty();
         String hash = sha256Hex(rawKey.trim());
         // Direct hash lookup (prefix optimization optional)
-        return repository.findByKeyHashAndIsActiveTrue(hash);
+        Optional<CommercialApiKey> maybe = repository.findByKeyHashAndIsActiveTrue(hash);
+        if (maybe.isEmpty()) return Optional.empty();
+        if (expectedScope != null && !expectedScope.equals(maybe.get().getScope())) {
+            log.warn("Scope mismatch for API key validation: expected={}, actual={}", expectedScope, maybe.get().getScope());
+            return Optional.empty();
+        }
+        return maybe;
     }
 
     public record GeneratedKey(String rawKey, String prefix) {}

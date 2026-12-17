@@ -51,7 +51,7 @@ public class CommercialIntegrationAdminController {
     public ResponseEntity<ApiResponse<RotationResponse>> rotate() {
         featureService.requireEnabled();
         UUID tenantId = tenantContext.requireTenantId();
-        var generated = apiKeyService.generateOrRotate(tenantId);
+        var generated = apiKeyService.generateOrRotate(tenantId, null);
         log.info("Commercial API key rotated for tenant {}", tenantId);
         RotationResponse resp = new RotationResponse(generated.rawKey(), generated.prefix(),
                 "Store this key securely. It will not be shown again. Use header X-API-Key.");
@@ -63,7 +63,7 @@ public class CommercialIntegrationAdminController {
     @PreAuthorize("hasRole('PLATFORM_ADMIN')")
     public ResponseEntity<ApiResponse<RotationResponse>> rotateForTenant(@PathVariable UUID tenantId) {
         featureService.requireEnabled();
-        var generated = apiKeyService.generateOrRotate(tenantId);
+        var generated = apiKeyService.generateOrRotate(tenantId, null);
         log.info("Commercial API key rotated for tenant {} by platform admin", tenantId);
         RotationResponse resp = new RotationResponse(generated.rawKey(), generated.prefix(),
                 "Store this key securely.");

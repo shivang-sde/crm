@@ -2,6 +2,7 @@
 
 import React from "react";
 import { NotificationBell } from "./NotificationBell";
+import { ConnectLaunchButton } from "@/components/connect/ConnectLaunchButton";
 
 import {
   DropdownMenu,
@@ -98,6 +99,7 @@ export function Header({
 
         {/* Right Side: Notification Bell & Profile Settings Dropdown */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <ConnectLaunchButton />
           <NotificationBell />
 
           <DropdownMenu>

@@ -44,14 +44,16 @@ export function DealForm({ initialData, onSuccess }: DealFormProps) {
   const createMutation = useCreateDeal();
   const updateMutation = useUpdateDeal();
   const { data: lineItemsData } = useDealLineItems(initialData?.id);
-  const hasLineItems = Boolean(initialData?.id && (lineItemsData?.length ?? 0) > 0);
-  const amountManagedByLineItems = isEdit && hasLineItems;
 
   // L3.0-P5: a new Deal's initial lines, submitted in the same request.
   const [lineItemDrafts, setLineItemDrafts] = useState<InitialLineItemDraft[]>([]);
   const [lineItemsError, setLineItemsError] = useState<string | undefined>(undefined);
 
-  const offerings = (offeringsData?.data ?? []) as Array<{ id: string; name: string }>;
+  const hasSavedLineItems = Boolean(initialData?.id && (lineItemsData?.length ?? 0) > 0);
+  const hasDraftLineItems = lineItemDrafts.some((draft) => draft.offeringId);
+  const amountManagedByLineItems = (isEdit && hasSavedLineItems) || (!isEdit && hasDraftLineItems);
+
+  const offerings = offeringsData?.data ?? [];
 
   const form = useForm<DealFormData>({
     resolver: zodResolver(dealFormSchema) as any,
@@ -98,7 +100,9 @@ export function DealForm({ initialData, onSuccess }: DealFormProps) {
         customData: (initialData.customData as Record<string, unknown>) || {},
       });
     } else if (stages?.length) {
-      const defaultStage = stages.find((s) => s.isDefault) || stages[0];
+      // Prefer the tenant's default open stage; never preselect a closed stage.
+      const openStages = stages.filter((s) => s.recordCategory === "OPEN");
+      const defaultStage = openStages.find((s) => s.isDefault) || openStages[0];
       if (defaultStage && !form.getValues("stageId")) {
         form.setValue("stageId", defaultStage.id);
       }
@@ -107,7 +111,25 @@ export function DealForm({ initialData, onSuccess }: DealFormProps) {
 
   const customData = form.watch("customData") || {};
   const isPending = createMutation.isPending || updateMutation.isPending;
+  const isDirty = form.formState.isDirty || (!isEdit && lineItemDrafts.length > 0);
   const { errors } = form.formState;
+
+  // Leaves the browser's native unsaved-changes guard in place for reloads and
+  // tab closes. In-app route changes are not intercepted here.
+  useEffect(() => {
+    if (!isDirty || isPending) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDirty, isPending]);
+
+  function handleCancel() {
+    if (isDirty && !window.confirm("Discard unsaved changes?")) return;
+    router.back();
+  }
 
   const selectedStageId = form.watch("stageId");
   const selectedStage = stages?.find((s) => s.id === selectedStageId);
@@ -122,7 +144,9 @@ export function DealForm({ initialData, onSuccess }: DealFormProps) {
 
     const payload = {
       name: data.name,
-      amount: data.amount ?? undefined,
+      // A line-item total is authoritative. Omit the estimate rather than
+      // sending a number the backend will silently replace.
+      amount: hasDraftLineItems ? undefined : (data.amount ?? undefined),
       stageId: data.stageId,
       accountId: data.accountId || undefined,
       contactId: data.contactId || undefined,
@@ -175,212 +199,257 @@ export function DealForm({ initialData, onSuccess }: DealFormProps) {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-      <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field>
-          <FieldLabel>Name *</FieldLabel>
-          <Input placeholder="Deal name" {...form.register("name")} />
-          {errors.name && <FieldError>{errors.name.message}</FieldError>}
-        </Field>
+      <section className="space-y-4 rounded-lg border p-4">
+        <div>
+          <h2 className="text-lg font-semibold">Opportunity</h2>
+          <p className="text-muted-foreground text-sm">What is being sold, to whom, and who owns it.</p>
+        </div>
 
-        <Field>
-          <FieldLabel>Amount</FieldLabel>
-          <Input type="number" placeholder="0.00" {...form.register("amount")} disabled={amountManagedByLineItems} />
-          {amountManagedByLineItems && <p className="text-sm text-muted-foreground">Amount is managed by line items.</p>}
-        </Field>
-
-        <Field>
-          <FieldLabel>Stage *</FieldLabel>
-          <Controller
-            control={form.control}
-            name="stageId"
-            render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select stage" />
-                </SelectTrigger>
-                <SelectContent>
-                  {stages?.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-          {errors.stageId && <FieldError>{errors.stageId.message}</FieldError>}
-        </Field>
-
-        <Field>
-          <FieldLabel>Account</FieldLabel>
-          <Controller
-            control={form.control}
-            name="accountId"
-            render={({ field }) => (
-              <RecordCombobox
-                entityType="ACCOUNT"
-                value={field.value || undefined}
-                onChange={(id) => field.onChange(id ?? "")}
-                fallbackLabel={initialAccount?.name}
-                placeholder="Search account..."
-              />
-            )}
-          />
-        </Field>
-
-        <Field>
-          <FieldLabel>Contact</FieldLabel>
-          <Controller
-            control={form.control}
-            name="contactId"
-            render={({ field }) => (
-              <RecordCombobox
-                entityType="CONTACT"
-                value={field.value || undefined}
-                onChange={(id) => field.onChange(id ?? "")}
-                fallbackLabel={
-                  initialContact
-                    ? [initialContact.firstName, initialContact.lastName].filter(Boolean).join(" ").trim() ||
-                      initialContact.email
-                    : undefined
-                }
-                placeholder="Search contact..."
-              />
-            )}
-          />
-        </Field>
-
-        <Field>
-          <FieldLabel>Owner</FieldLabel>
-          <Controller
-            control={form.control}
-            name="ownerUserId"
-            render={({ field }) => (
-              <Select value={field.value || "none"} onValueChange={(v) => field.onChange(v === "none" ? "" : v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Assign owner" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Unassigned</SelectItem>
-                  {usersData?.content.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
-                      {user.firstName} {user.lastName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-        </Field>
-
-        <Field>
-          <FieldLabel>Expected Close Date</FieldLabel>
-          <Input type="date" {...form.register("expectedCloseDate")} />
-        </Field>
-
-        <Field>
-          <FieldLabel>Probability (%)</FieldLabel>
-          <Input type="number" min={0} max={100} {...form.register("probability")} />
-        </Field>
-
-        <Field>
-          <FieldLabel>Next Step</FieldLabel>
-          <Input placeholder="E.g., Follow up call" {...form.register("nextStep")} />
-        </Field>
-
-        <Field>
-          <FieldLabel>Forecast Category</FieldLabel>
-          <Controller
-            control={form.control}
-            name="forecastCategory"
-            render={({ field }) => (
-              <Select value={field.value ?? "none"} onValueChange={(v) => field.onChange(v === "none" ? null : v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select forecast category" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
-                  <SelectItem value="PIPELINE">Pipeline</SelectItem>
-                  <SelectItem value="BEST_CASE">Best Case</SelectItem>
-                  <SelectItem value="COMMIT">Commit</SelectItem>
-                  <SelectItem value="CLOSED">Closed</SelectItem>
-                  <SelectItem value="OMITTED">Omitted</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-          />
-        </Field>
-
-        <Field>
-          <FieldLabel>Deal Type</FieldLabel>
-          <Controller
-            control={form.control}
-            name="dealType"
-            render={({ field }) => (
-              <Select value={field.value ?? "none"} onValueChange={(v) => field.onChange(v === "none" ? null : v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select deal type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
-                  <SelectItem value="NEW_BUSINESS">New Business</SelectItem>
-                  <SelectItem value="EXISTING_BUSINESS">Existing Business</SelectItem>
-                  <SelectItem value="RENEWAL">Renewal</SelectItem>
-                  <SelectItem value="UPSELL">Upsell</SelectItem>
-                  <SelectItem value="CROSS_SELL">Cross Sell</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-          />
-        </Field>
-
-        <Field>
-          <FieldLabel>Lead Source</FieldLabel>
-          <Input placeholder="E.g., Web, Referral" {...form.register("leadSource")} />
-        </Field>
-
-        <Field>
-          <FieldLabel>Campaign Source</FieldLabel>
-          <Input placeholder="E.g., Summer Promo" {...form.register("campaignSource")} />
-        </Field>
-
-        <Field>
-          <FieldLabel>Closed Date</FieldLabel>
-          <Input type="date" {...form.register("closedDate")} />
-        </Field>
-
-        {isWonStage && (
-          <Field className="md:col-span-2">
-            <FieldLabel>Won Reason</FieldLabel>
-            <Input placeholder="Why was this deal won?" {...form.register("wonReason")} />
+        <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field>
+            <FieldLabel>Name *</FieldLabel>
+            <Input placeholder="Deal name" {...form.register("name")} />
+            {errors.name && <FieldError>{errors.name.message}</FieldError>}
           </Field>
-        )}
 
-        {isLostStage && (
-          <Field className="md:col-span-2">
-            <FieldLabel>Lost Reason *</FieldLabel>
-            <Input placeholder="Why was this deal lost?" {...form.register("lostReason")} />
-            {errors.lostReason && <FieldError>{errors.lostReason.message}</FieldError>}
+          <Field>
+            <FieldLabel>Account</FieldLabel>
+            <Controller
+              control={form.control}
+              name="accountId"
+              render={({ field }) => (
+                <RecordCombobox
+                  entityType="ACCOUNT"
+                  value={field.value || undefined}
+                  onChange={(id) => field.onChange(id ?? "")}
+                  fallbackLabel={initialAccount?.name}
+                  placeholder="Search account..."
+                />
+              )}
+            />
           </Field>
-        )}
-      </FieldGroup>
 
-      {/* L3.0-P5: only for new Deals. Editing lines is owned by the line-item
-          endpoints, so this must not appear on an edit form where it would read
-          as "replace all lines". */}
-      {!isEdit && (
-        <InitialLineItemsEditor
-          drafts={lineItemDrafts}
-          onChange={setLineItemDrafts}
-          offerings={offerings}
-          required={isWonStage}
-          error={lineItemsError}
-        />
-      )}
+          <Field>
+            <FieldLabel>Contact</FieldLabel>
+            <Controller
+              control={form.control}
+              name="contactId"
+              render={({ field }) => (
+                <RecordCombobox
+                  entityType="CONTACT"
+                  value={field.value || undefined}
+                  onChange={(id) => field.onChange(id ?? "")}
+                  fallbackLabel={
+                    initialContact
+                      ? [initialContact.firstName, initialContact.lastName].filter(Boolean).join(" ").trim() ||
+                        initialContact.email
+                      : undefined
+                  }
+                  placeholder="Search contact..."
+                />
+              )}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel>Owner</FieldLabel>
+            <Controller
+              control={form.control}
+              name="ownerUserId"
+              render={({ field }) => (
+                <Select value={field.value || "none"} onValueChange={(v) => field.onChange(v === "none" ? "" : v)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Assign owner" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Unassigned</SelectItem>
+                    {usersData?.content.map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        {user.firstName} {user.lastName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel>Expected Close Date</FieldLabel>
+            <Input type="date" {...form.register("expectedCloseDate")} />
+          </Field>
+
+          <Field>
+            <FieldLabel>Deal Type</FieldLabel>
+            <Controller
+              control={form.control}
+              name="dealType"
+              render={({ field }) => (
+                <Select value={field.value ?? "none"} onValueChange={(v) => field.onChange(v === "none" ? null : v)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select deal type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="NEW_BUSINESS">New Business</SelectItem>
+                    <SelectItem value="EXISTING_BUSINESS">Existing Business</SelectItem>
+                    <SelectItem value="RENEWAL">Renewal</SelectItem>
+                    <SelectItem value="UPSELL">Upsell</SelectItem>
+                    <SelectItem value="CROSS_SELL">Cross Sell</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel>Lead Source</FieldLabel>
+            <Input placeholder="E.g., Web, Referral" {...form.register("leadSource")} />
+          </Field>
+
+          <Field>
+            <FieldLabel>Campaign Source</FieldLabel>
+            <Input placeholder="E.g., Summer Promo" {...form.register("campaignSource")} />
+          </Field>
+        </FieldGroup>
+      </section>
+
+      <section className="space-y-4 rounded-lg border p-4">
+        <div>
+          <h2 className="text-lg font-semibold">Products &amp; Services</h2>
+          <p className="text-muted-foreground text-sm">
+            Offerings define what the customer buys. Line totals become the deal value and the
+            entitlement source once the deal is won.
+          </p>
+        </div>
+
+        <Field>
+          <FieldLabel>{amountManagedByLineItems ? "Deal value (calculated)" : "Amount (estimated)"}</FieldLabel>
+          <Input
+            type="number"
+            placeholder="0.00"
+            {...form.register("amount")}
+            disabled={amountManagedByLineItems}
+          />
+          <p className="text-muted-foreground text-sm">
+            {amountManagedByLineItems
+              ? isEdit
+                ? "Amount is managed by this deal's line items."
+                : "Calculated from the line items below. This estimate is not sent."
+              : "Estimate only. If you add line items, their total replaces it."}
+          </p>
+        </Field>
+
+        {/* L3.0-P5: only for new Deals. Editing lines is owned by the line-item
+            endpoints, so this must not appear on an edit form where it would read
+            as "replace all lines". */}
+        {!isEdit && (
+          <InitialLineItemsEditor
+            drafts={lineItemDrafts}
+            onChange={setLineItemDrafts}
+            offerings={offerings}
+            required={isWonStage}
+            error={lineItemsError}
+            disabled={isPending}
+          />
+        )}
+      </section>
+
+      <section className="space-y-4 rounded-lg border p-4">
+        <div>
+          <h2 className="text-lg font-semibold">Sales Details</h2>
+          <p className="text-muted-foreground text-sm">
+            Pipeline movement, forecasting and the close outcome.
+          </p>
+        </div>
+
+        <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field>
+            <FieldLabel>Stage *</FieldLabel>
+            <Controller
+              control={form.control}
+              name="stageId"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select stage" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {stages?.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.stageId && <FieldError>{errors.stageId.message}</FieldError>}
+            {isWonStage && (
+              <p className="text-muted-foreground text-sm">
+                A won deal requires at least one line item so entitlements can be provisioned.
+              </p>
+            )}
+          </Field>
+
+          <Field>
+            <FieldLabel>Probability (%)</FieldLabel>
+            <Input type="number" min={0} max={100} {...form.register("probability")} />
+          </Field>
+
+          <Field>
+            <FieldLabel>Forecast Category</FieldLabel>
+            <Controller
+              control={form.control}
+              name="forecastCategory"
+              render={({ field }) => (
+                <Select value={field.value ?? "none"} onValueChange={(v) => field.onChange(v === "none" ? null : v)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select forecast category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="PIPELINE">Pipeline</SelectItem>
+                    <SelectItem value="BEST_CASE">Best Case</SelectItem>
+                    <SelectItem value="COMMIT">Commit</SelectItem>
+                    <SelectItem value="CLOSED">Closed</SelectItem>
+                    <SelectItem value="OMITTED">Omitted</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel>Next Step</FieldLabel>
+            <Input placeholder="E.g., Follow up call" {...form.register("nextStep")} />
+          </Field>
+
+          <Field>
+            <FieldLabel>Closed Date</FieldLabel>
+            <Input type="date" {...form.register("closedDate")} />
+          </Field>
+
+          {isWonStage && (
+            <Field className="md:col-span-2">
+              <FieldLabel>Won Reason</FieldLabel>
+              <Input placeholder="Why was this deal won?" {...form.register("wonReason")} />
+            </Field>
+          )}
+
+          {isLostStage && (
+            <Field className="md:col-span-2">
+              <FieldLabel>Lost Reason *</FieldLabel>
+              <Input placeholder="Why was this deal lost?" {...form.register("lostReason")} />
+              {errors.lostReason && <FieldError>{errors.lostReason.message}</FieldError>}
+            </Field>
+          )}
+        </FieldGroup>
+      </section>
 
       {customFields && customFields.length > 0 && (
-        <div className="border-t pt-6">
-          <h3 className="font-semibold mb-4">Additional Information</h3>
+        <section className="space-y-4 rounded-lg border p-4">
+          <h2 className="text-lg font-semibold">Additional Information</h2>
           <DynamicFieldRenderer
             fields={customFields}
             values={customData}
@@ -388,7 +457,7 @@ export function DealForm({ initialData, onSuccess }: DealFormProps) {
               form.setValue("customData", { ...customData, [fieldKey]: value });
             }}
           />
-        </div>
+        </section>
       )}
 
       <div className="flex gap-4">
@@ -400,7 +469,7 @@ export function DealForm({ initialData, onSuccess }: DealFormProps) {
           )}
           {isPending ? (isEdit ? "Saving..." : "Creating...") : isEdit ? "Save Changes" : "Create Deal"}
         </Button>
-        <Button type="button" variant="outline" onClick={() => router.back()}>
+        <Button type="button" variant="outline" onClick={handleCancel}>
           Cancel
         </Button>
       </div>

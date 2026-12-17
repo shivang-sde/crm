@@ -16,6 +16,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Ban,
+  RefreshCw,
+  Video as VideoIcon,
   MoreHorizontal,
   Pencil,
   Search,
@@ -78,6 +81,8 @@ interface MeetingDataTableProps {
 
   canEdit?: boolean;
   canDelete?: boolean;
+  onCancel?: (meeting: MeetingResponse) => void;
+  onRetrySync?: (meeting: MeetingResponse) => void;
 
   onView: (meeting: MeetingResponse) => void;
   onEdit?: (meeting: MeetingResponse) => void;
@@ -193,6 +198,8 @@ export default function MeetingDataTable({
   totalPages,
   canEdit = false,
   canDelete = false,
+  onCancel,
+  onRetrySync,
   onView,
   onEdit,
   onDelete,
@@ -234,14 +241,28 @@ export default function MeetingDataTable({
       {
         accessorKey: 'status',
         header: 'Status',
-        cell: ({ row }) => (
-          <Badge
-            variant="outline"
-            className={getStatusBadgeClass(row.original.status)}
-          >
-            {formatEnumLabel(row.original.status)}
-          </Badge>
-        ),
+        cell: ({ row }) => {
+          const m = row.original;
+          const label = m.connectStatus
+            ? formatEnumLabel(m.connectStatus)
+            : m.integrationStatus === 'PENDING'
+              ? 'Pending'
+              : m.integrationStatus === 'SYNC_FAILED'
+                ? 'Sync failed'
+                : formatEnumLabel(m.status);
+          return (
+            <div className="flex flex-col gap-1">
+              <Badge variant="outline" className={getStatusBadgeClass(m.status)}>
+                {formatEnumLabel(m.status)}
+              </Badge>
+              {m.meetingType === 'VIDEO' && (
+                <Badge variant={m.integrationStatus === 'SYNC_FAILED' ? 'destructive' : 'secondary'} className="w-fit text-[10px]">
+                  {label}
+                </Badge>
+              )}
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'meetingType',
@@ -389,6 +410,29 @@ export default function MeetingDataTable({
                     </DropdownMenuItem>
                   )}
 
+                  {meeting.connectJoinUrl && meeting.status !== 'CANCELLED' && (
+                    <DropdownMenuItem
+                      onClick={() => window.open(meeting.connectJoinUrl, '_blank', 'noopener,noreferrer')}
+                    >
+                      <VideoIcon className="mr-2 h-4 w-4" />
+                      Join
+                    </DropdownMenuItem>
+                  )}
+
+                  {canEdit && meeting.meetingType === 'VIDEO' && meeting.integrationStatus === 'SYNC_FAILED' && onRetrySync && (
+                    <DropdownMenuItem onClick={() => onRetrySync(meeting)}>
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                      Retry sync
+                    </DropdownMenuItem>
+                  )}
+
+                  {canEdit && meeting.status === 'PLANNED' && onCancel && (
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onCancel(meeting)}>
+                      <Ban className="mr-2 h-4 w-4" />
+                      Cancel meeting
+                    </DropdownMenuItem>
+                  )}
+
                   {canDelete && onDelete && (
                     <>
                       <DropdownMenuSeparator />
@@ -413,9 +457,11 @@ export default function MeetingDataTable({
       canDelete,
       canEdit,
       filters,
+      onCancel,
       onDelete,
       onEdit,
       onFiltersChange,
+      onRetrySync,
       onView,
     ],
   );

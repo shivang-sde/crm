@@ -17,4 +17,6 @@ public interface CommercialApiKeyRepository extends JpaRepository<CommercialApiK
 
     // Lookup by hash (primary validation path)
     Optional<CommercialApiKey> findByKeyHashAndIsActiveTrue(String keyHash);
+
+    Optional<CommercialApiKey> findByScopeAndIsActiveTrue(String scope);
 }

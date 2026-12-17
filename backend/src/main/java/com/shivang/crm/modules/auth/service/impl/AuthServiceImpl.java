@@ -147,8 +147,8 @@ public class AuthServiceImpl implements AuthService {
             throw new UnauthorizedException("INVALID_CREDENTIALS", "Invalid email or password");
         }
 
-        // 3. Check user is active
-        if (!user.getIsActive()) {
+        // 3. Check user is not deleted and is active
+        if (user.isDeleted() || !Boolean.TRUE.equals(user.getIsActive())) {
             throw new UnauthorizedException("USER_INACTIVE", "Account is disabled");
         }
 
@@ -228,7 +228,7 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findById(storedToken.getUserId())
                 .orElseThrow(() -> new UnauthorizedException("INVALID_CREDENTIALS", "User not found"));
 
-        if (!user.getIsActive()) {
+        if (user.isDeleted() || !Boolean.TRUE.equals(user.getIsActive())) {
             throw new UnauthorizedException("USER_INACTIVE", "Account is disabled");
         }
 

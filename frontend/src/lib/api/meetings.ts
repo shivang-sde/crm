@@ -17,6 +17,24 @@ export interface MeetingListParams {
   sort?: string;
 }
 
+export interface MeetingInvitation {
+  externalInvitationRef: string;
+  participantKind?: string;
+  participantSourceUserId?: string;
+  email?: string;
+  name?: string;
+  status?: string;
+  connectInvitationId?: string;
+  guestJoinUrl?: string;
+}
+
+export interface MeetingInvitationRequest {
+  participantKind?: string;
+  participantSourceUserId?: string;
+  email?: string;
+  name?: string;
+}
+
 export const meetingApi = {
   listMeetings: async (params?: MeetingListParams): Promise<ListResponse<MeetingResponse>> => {
     const response = await api.get('/meetings', { params });
@@ -40,5 +58,30 @@ export const meetingApi = {
 
   deleteMeeting: async (id: string): Promise<void> => {
     await api.delete(`/meetings/${id}`);
+  },
+
+  cancelMeeting: async (id: string): Promise<MeetingResponse> => {
+    const response = await api.post(`/meetings/${id}/cancel`);
+    return response.data;
+  },
+
+  retryConnectSync: async (id: string): Promise<MeetingResponse> => {
+    const response = await api.post(`/meetings/${id}/connect/retry`);
+    return response.data;
+  },
+
+  listInvitations: async (id: string): Promise<MeetingInvitation[]> => {
+    const response = await api.get(`/meetings/${id}/invitations`);
+    return response.data;
+  },
+
+  createInvitation: async (id: string, request: MeetingInvitationRequest): Promise<MeetingInvitation> => {
+    const response = await api.post(`/meetings/${id}/invitations`, request);
+    return response.data;
+  },
+
+  revokeInvitation: async (id: string, externalRef: string): Promise<MeetingInvitation> => {
+    const response = await api.delete(`/meetings/${id}/invitations/${encodeURIComponent(externalRef)}`);
+    return response.data;
   },
 };

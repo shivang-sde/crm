@@ -117,7 +117,7 @@ export const usePermissions = () => {
   const canViewMeetings = hasPermission("meeting", "read");
   const canEditMeetings = hasPermission("meeting", "write");
   const canDeleteMeetings = hasPermission("meeting", "delete");
-
+  const canInviteMeetings = hasPermission("meeting", "invite");
   const canViewActivities = hasPermission("activity", "read");
   const canEditActivities = hasPermission("activity", "write");
   const canDeleteActivities = hasPermission("activity", "delete");
@@ -183,7 +183,7 @@ export const usePermissions = () => {
     canViewMeetings,
     canEditMeetings,
     canDeleteMeetings,
-    canViewActivities,
+    canInviteMeetings,    canViewActivities,
     canEditActivities,
     canDeleteActivities,
     canViewTickets,

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,4 +34,16 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, JpaSpec
         Meeting.MeetingStatus status, 
         Pageable pageable
     );
+
+    // ── Connect integration lookups (Phase 5.4) ──────────────────────────────
+
+    Optional<Meeting> findByConnectExternalRef(String connectExternalRef);
+
+    Optional<Meeting> findByTenantIdAndConnectExternalRef(UUID tenantId, String connectExternalRef);
+
+    @Query("SELECT DISTINCT m.tenantId FROM Meeting m WHERE m.connectExternalRef IS NOT NULL")
+    List<UUID> findDistinctTenantIdsWithConnectMeetings();
+
+    @Query("SELECT m FROM Meeting m WHERE m.tenantId = :tenantId AND m.integrationStatus = :integrationStatus AND m.deleted = false ORDER BY m.createdAt ASC")
+    List<Meeting> findByTenantIdAndIntegrationStatus(UUID tenantId, Meeting.IntegrationStatus integrationStatus);
 }
