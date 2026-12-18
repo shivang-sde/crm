@@ -57,7 +57,8 @@ public class DefaultRoleConfig {
             "read",
             "write",
             "assign",
-            "export"
+            "export",
+            "invite"
     );
 
     /**

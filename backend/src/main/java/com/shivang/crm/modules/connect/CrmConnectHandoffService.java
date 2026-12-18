@@ -1,3 +1,4 @@
+
 package com.shivang.crm.modules.connect;
 
 import java.util.Optional;
@@ -22,11 +23,6 @@ public class CrmConnectHandoffService {
     private final TenantRepository tenantRepository;
     private final Optional<CrmConnectHandoffTokenSigner> tokenSigner;
 
-    public CrmConnectHandoffService(UserRepository userRepository, TenantRepository tenantRepository,
-            Optional<CrmConnectHandoffTokenSigner> tokenSigner) {
-        this(userRepository, null, tenantRepository, tokenSigner);
-    }
-
     public CrmSignedConnectHandoffToken issue(UUID userId, UUID tenantId) {
         if (userId == null || tenantId == null) {
             throw new BusinessException("INVALID_REQUEST", "Authenticated principal is incomplete.");
@@ -46,9 +42,12 @@ public class CrmConnectHandoffService {
             throw new BusinessException("PRINCIPAL_INELIGIBLE", "Your organisation is not active.");
         }
 
-        var userRole = userRoleRepository == null ? null : userRoleRepository.findByUserIdAndTenantId(userId, tenantId).orElse(null);
+        var userRole = userRoleRepository.findByUserIdAndTenantId(userId, tenantId)
+                .orElse(null);
+
         String roleName = userRole != null && userRole.getRole() != null
                 ? userRole.getRole().getName() : null;
+
         if (roleName == null || !"ADMIN".equalsIgnoreCase(roleName.trim())) {
             throw new BusinessException("PRINCIPAL_INELIGIBLE", "Your CRM account is not a tenant administrator.");
         }
