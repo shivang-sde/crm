@@ -15,6 +15,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.shivang.crm.modules.auth.entity.User;
 import com.shivang.crm.modules.auth.repository.UserRepository;
+import com.shivang.crm.modules.rbac.entity.Role;
+import com.shivang.crm.modules.rbac.entity.UserRole;
+import com.shivang.crm.modules.rbac.repository.UserRoleRepository;
 import com.shivang.crm.modules.tenant.entity.Tenant;
 import com.shivang.crm.modules.tenant.repository.TenantRepository;
 import com.shivang.crm.shared.exception.BusinessException;
@@ -25,6 +28,9 @@ class CrmConnectHandoffServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private UserRoleRepository userRoleRepository;
 
     @Mock
     private TenantRepository tenantRepository;
@@ -39,11 +45,11 @@ class CrmConnectHandoffServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CrmConnectHandoffService(userRepository, tenantRepository, Optional.of(signer));
+        service = new CrmConnectHandoffService(userRepository, userRoleRepository, tenantRepository, Optional.of(signer));
         userId = UUID.randomUUID();
         tenantId = UUID.randomUUID();
 
-        when(signer.sign(userId, tenantId)).thenReturn(new CrmSignedConnectHandoffToken("dummy-token", java.time.Instant.now().plusSeconds(300), UUID.randomUUID().toString()));
+        when(signer.sign(userId, tenantId, "ADMIN", "user@example.test")).thenReturn(new CrmSignedConnectHandoffToken("dummy-token", java.time.Instant.now().plusSeconds(300), UUID.randomUUID().toString()));
     }
 
     @Test
@@ -52,10 +58,17 @@ class CrmConnectHandoffServiceTest {
         when(user.getIsActive()).thenReturn(true);
         when(user.getId()).thenReturn(userId);
         when(user.getTenantId()).thenReturn(tenantId);
+        when(user.getEmail()).thenReturn("user@example.test");
 
         Tenant tenant = mock(Tenant.class);
         when(tenant.getIsActive()).thenReturn(true);
         when(tenant.getId()).thenReturn(tenantId);
+
+        UserRole userRole = mock(UserRole.class);
+        Role role = mock(Role.class);
+        when(role.getName()).thenReturn("ADMIN");
+        when(userRole.getRole()).thenReturn(role);
+        when(userRoleRepository.findByUserIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.of(userRole));
 
         when(userRepository.findByIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.of(user));
         when(tenantRepository.findById(tenantId)).thenReturn(java.util.Optional.of(tenant));
@@ -63,7 +76,7 @@ class CrmConnectHandoffServiceTest {
         CrmSignedConnectHandoffToken result = service.issue(userId, tenantId);
         assertThat(result.token()).isNotBlank();
         assertThat(result.tokenId()).isNotBlank();
-        verify(signer).sign(userId, tenantId);
+        verify(signer).sign(userId, tenantId, "ADMIN", "user@example.test");
     }
 
     @Test
@@ -129,16 +142,23 @@ class CrmConnectHandoffServiceTest {
 
     @Test
     void issue_rejects_when_signer_absent() {
-        CrmConnectHandoffService noSignerService = new CrmConnectHandoffService(userRepository, tenantRepository, Optional.empty());
+        CrmConnectHandoffService noSignerService = new CrmConnectHandoffService(userRepository, userRoleRepository, tenantRepository, Optional.empty());
 
         User user = mock(User.class);
         when(user.getIsActive()).thenReturn(true);
         when(user.getId()).thenReturn(userId);
         when(user.getTenantId()).thenReturn(tenantId);
+        when(user.getEmail()).thenReturn("user@example.test");
 
         Tenant tenant = mock(Tenant.class);
         when(tenant.getIsActive()).thenReturn(true);
         when(tenant.getId()).thenReturn(tenantId);
+
+        UserRole userRole = mock(UserRole.class);
+        Role role = mock(Role.class);
+        when(role.getName()).thenReturn("ADMIN");
+        when(userRole.getRole()).thenReturn(role);
+        when(userRoleRepository.findByUserIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.of(userRole));
 
         when(userRepository.findByIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.of(user));
         when(tenantRepository.findById(tenantId)).thenReturn(java.util.Optional.of(tenant));
@@ -160,9 +180,16 @@ class CrmConnectHandoffServiceTest {
         when(tenant.getIsActive()).thenReturn(true);
         when(tenant.getId()).thenReturn(tenantId);
 
+        when(user.getEmail()).thenReturn("user@example.test");
+        UserRole userRole = mock(UserRole.class);
+        Role role = mock(Role.class);
+        when(role.getName()).thenReturn("ADMIN");
+        when(userRole.getRole()).thenReturn(role);
+        when(userRoleRepository.findByUserIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.of(userRole));
+
         when(userRepository.findByIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.of(user));
         when(tenantRepository.findById(tenantId)).thenReturn(java.util.Optional.of(tenant));
-        when(signer.sign(userId, tenantId)).thenThrow(new IllegalStateException("key missing"));
+        when(signer.sign(userId, tenantId, "ADMIN", "user@example.test")).thenThrow(new IllegalStateException("key missing"));
 
         assertThatThrownBy(() -> service.issue(userId, tenantId))
                 .isInstanceOf(BusinessException.class)

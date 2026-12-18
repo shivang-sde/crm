@@ -52,6 +52,14 @@ public class CrmConnectHandoffTokenSigner {
     }
 
     public CrmSignedConnectHandoffToken sign(UUID userId, UUID tenantId) {
+        return sign(userId, tenantId, null, null);
+    }
+
+    public CrmSignedConnectHandoffToken sign(UUID userId, UUID tenantId, String role) {
+        return sign(userId, tenantId, role, null);
+    }
+
+    public CrmSignedConnectHandoffToken sign(UUID userId, UUID tenantId, String role, String email) {
         if (userId == null || tenantId == null) {
             throw new IllegalArgumentException("the authenticated principal has no user or tenant identifier");
         }
@@ -61,11 +69,18 @@ public class CrmConnectHandoffTokenSigner {
 
         String tokenId = UUID.randomUUID().toString();
 
-        String token = Jwts.builder()
+        var builder = Jwts.builder()
                 .issuer(ISSUER)
                 .claim(AUDIENCE_CLAIM, AUDIENCE)
                 .subject(userId.toString())
-                .claim(TENANT_CLAIM, tenantId.toString())
+                .claim(TENANT_CLAIM, tenantId.toString());
+        if (role != null && !role.isBlank()) {
+            builder.claim("role", role.trim());
+        }
+        if (email != null && !email.isBlank()) {
+            builder.claim("email", email.trim());
+        }
+        String token = builder
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(expiresAt))
                 .id(tokenId)
