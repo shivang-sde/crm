@@ -241,6 +241,8 @@ services:
       args:
         # Browser requests use the same public origin through Nginx.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        # Browser Connect exchange origin. Must be the public Connect origin.
+        NEXT_PUBLIC_CONNECT_URL: ${NEXT_PUBLIC_CONNECT_URL:-https://meet.sellspark.in}
 
     image: crm-frontend:latest
     container_name: crm-frontend

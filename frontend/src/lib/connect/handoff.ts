@@ -17,12 +17,12 @@ import { connectApi } from "@/lib/api/connect";
 const trimSlash = (value: string) => value.replace(/\/+$/, "");
 
 /** Where Connect is served. Override with NEXT_PUBLIC_CONNECT_URL. */
-export const CONNECT_URL = trimSlash(process.env.NEXT_PUBLIC_CONNECT_URL || "http://localhost:5190");
-
-/** Where Connect's API is served, when it differs from the app origin. */
-export const CONNECT_API_URL = trimSlash(
-  process.env.NEXT_PUBLIC_CONNECT_API_URL || `${CONNECT_URL}/api`,
+export const CONNECT_URL = trimSlash(
+  process.env.NEXT_PUBLIC_CONNECT_URL || "https://meet.sellspark.in",
 );
+
+/** Where Connect's API is served. Production uses the same origin. */
+export const CONNECT_API_URL = `${CONNECT_URL}/api`;
 
 export interface ConnectFailure {
   /** Backend code when the server sent one, otherwise a local category. */

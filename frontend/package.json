@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:e2e": "playwright test",
     "test:contract:c360": "node tests/customer360-contract.check.cjs",
+    "test:contract:connect-handoff": "node tests/connect-handoff-contract.check.cjs",
     "test:contract:customer-health": "node tests/customer-health-contract.check.cjs",
     "test:contract:feedback-request": "node tests/feedback-request-contract.check.cjs",
     "test:voice-stats": "node tests/voice-stats.check.cjs",

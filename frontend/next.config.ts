@@ -4,8 +4,18 @@ const backendProxyUrl =
   process.env.BACKEND_PROXY_URL ??
   "http://localhost:8080";
 
+const connectUrl =
+  process.env.NEXT_PUBLIC_CONNECT_URL ||
+  (process.env.NODE_ENV === "development"
+    ? "http://localhost:5190"
+    : "https://meet.sellspark.in");
+
 const nextConfig: NextConfig = {
   output: "standalone",
+
+  env: {
+    NEXT_PUBLIC_CONNECT_URL: connectUrl,
+  },
 
   async rewrites() {
     return [

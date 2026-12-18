@@ -24,7 +24,8 @@
 
 
 #tests
-/tests
+/tests/*
+!/tests/connect-handoff-contract.check.cjs
 # production
 /build
 
