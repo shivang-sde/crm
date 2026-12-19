@@ -43,3 +43,5 @@ test-results/
 
 # db dumps
 *.dump
+# Local verification data
+.verify/

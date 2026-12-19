@@ -10,3 +10,15 @@ logs/
 .env.*
 Dockerfile*
 README.md
+# Local-only generated credential/token/test artifacts (never package)
+*token*.txt
+*key*.txt
+e2e-commercial-*
+rbac10-*
+wf58_*
+null.txt
+test_err.txt
+test_out.txt
+test_output.txt
+test_run.txt
+test_*.txt

@@ -31,7 +31,7 @@ public class CrmConnectHandoffService {
         var user = userRepository.findByIdAndTenantId(userId, tenantId)
                 .orElseThrow(() -> new BusinessException("PRINCIPAL_INELIGIBLE", "Your CRM account is not active."));
 
-        if (!Boolean.TRUE.equals(user.getIsActive())) {
+        if (!Boolean.TRUE.equals(user.getIsActive()) || Boolean.TRUE.equals(user.getDeleted())) {
             throw new BusinessException("PRINCIPAL_INELIGIBLE", "Your CRM account is not active.");
         }
 
@@ -48,10 +48,9 @@ public class CrmConnectHandoffService {
         String roleName = userRole != null && userRole.getRole() != null
                 ? userRole.getRole().getName() : null;
 
-        if (roleName == null || !"ADMIN".equalsIgnoreCase(roleName.trim())) {
-            throw new BusinessException("PRINCIPAL_INELIGIBLE", "Your CRM account is not a tenant administrator.");
-        }
-
+        // Every active member of an active tenant may launch Connect. The first
+        // tenant administrator creates the shared workspace; Connect maps the
+        // role claim to WORKSPACE_ADMIN or ordinary MEMBER.
         CrmConnectHandoffTokenSigner signer = tokenSigner
                 .orElseThrow(() -> new BusinessException("SIGNING_UNAVAILABLE", "Connect handoff signing is not configured."));
 

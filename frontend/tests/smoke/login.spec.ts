@@ -10,7 +10,7 @@ test.describe('@smoke Authentication', () => {
     await page.getByLabel('Password').fill(testUser.password);
     await page.getByRole('button', { name: 'Sign In' }).click();
 
-    await expect(page).toHaveURL(/\/home/, { timeout: 15000 });
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
     await expect(page.locator('text=Welcome back').first()).toBeVisible({ timeout: 5000 }).catch(() => {});
   });
 

@@ -50,6 +50,15 @@ public class SnapshotRecord {
     @Column(name = "lifecycle_status", nullable = false)
     private String lifecycleStatus; // 'active', 'inactive', or 'deleted'
 
+    @Column(name = "email")
+    private String email;
+
+    @Column(name = "display_name")
+    private String displayName;
+
+    @Column(name = "role_name")
+    private String roleName;
+
     @Column(name = "source_updated_at", nullable = false)
     private Instant sourceUpdatedAt; // as it existed at snapshot creation
 

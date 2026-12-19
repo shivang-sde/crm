@@ -80,6 +80,35 @@ class CrmConnectHandoffServiceTest {
     }
 
     @Test
+    void issue_allows_active_non_admin_member() {
+        User user = mock(User.class);
+        when(user.getIsActive()).thenReturn(true);
+        when(user.getDeleted()).thenReturn(false);
+        when(user.getId()).thenReturn(userId);
+        when(user.getTenantId()).thenReturn(tenantId);
+        when(user.getEmail()).thenReturn("member@example.test");
+
+        Tenant tenant = mock(Tenant.class);
+        when(tenant.getIsActive()).thenReturn(true);
+        when(tenant.getId()).thenReturn(tenantId);
+
+        UserRole userRole = mock(UserRole.class);
+        Role role = mock(Role.class);
+        when(role.getName()).thenReturn("MEMBER");
+        when(userRole.getRole()).thenReturn(role);
+        when(userRoleRepository.findByUserIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.of(userRole));
+        when(signer.sign(userId, tenantId, "MEMBER", "member@example.test"))
+                .thenReturn(new CrmSignedConnectHandoffToken("member-token", java.time.Instant.now().plusSeconds(300), UUID.randomUUID().toString()));
+
+        when(userRepository.findByIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.of(user));
+        when(tenantRepository.findById(tenantId)).thenReturn(java.util.Optional.of(tenant));
+
+        CrmSignedConnectHandoffToken result = service.issue(userId, tenantId);
+        assertThat(result.token()).isEqualTo("member-token");
+        verify(signer).sign(userId, tenantId, "MEMBER", "member@example.test");
+    }
+
+    @Test
     void issue_rejects_when_user_missing() {
         when(userRepository.findByIdAndTenantId(userId, tenantId)).thenReturn(java.util.Optional.empty());
 

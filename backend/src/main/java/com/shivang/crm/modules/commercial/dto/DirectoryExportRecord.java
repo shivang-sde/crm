@@ -10,6 +10,9 @@ import lombok.Data;
 @Builder
 public class DirectoryExportRecord {
     private UUID userId;
+    private String email;
+    private String displayName;
+    private String roleName;
     private Boolean isActive;
     private Boolean deleted;
     private Instant sourceUpdatedAt;

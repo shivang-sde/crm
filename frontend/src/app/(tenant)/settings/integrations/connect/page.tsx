@@ -13,7 +13,7 @@ import { apiErrorMessage } from "@/lib/api/api-utils";
 import type { ConnectCapabilityState } from "@/lib/api/connect";
 
 /**
- * CRM-side integration status for Allatone Connect.
+ * CRM-side integration status for Sellpark Connect.
  *
  * It reports only what this deployment can establish. Connect's own records —
  * registered CRM tenants, linked identities, snapshot batches — are managed in
@@ -102,10 +102,10 @@ export default function ConnectIntegrationPage() {
           <div className="min-w-0">
             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
               <ExternalLink className="h-6 w-6 text-indigo-600" aria-hidden="true" />
-              Allatone Connect
+              Sellpark Connect
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Open Allatone Connect with your CRM account, and see which parts of the integration are actually configured here.
+              Open Sellpark Connect with your CRM account, and see which parts of the integration are actually configured here.
             </p>
           </div>
           <ConnectLaunchButton />

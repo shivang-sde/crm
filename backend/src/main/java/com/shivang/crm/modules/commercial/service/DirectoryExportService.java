@@ -22,6 +22,7 @@ import com.shivang.crm.modules.commercial.entity.CommercialApiKey;
 import com.shivang.crm.modules.commercial.entity.SnapshotRecord;
 import com.shivang.crm.modules.commercial.repository.CommercialApiKeyRepository;
 import com.shivang.crm.modules.commercial.repository.SnapshotRecordRepository;
+import com.shivang.crm.modules.rbac.repository.UserRoleRepository;
 import com.shivang.crm.shared.exception.UnauthorizedException;
 
 import jakarta.persistence.EntityManager;
@@ -67,6 +68,7 @@ public class DirectoryExportService {
     private final UserRepository userRepository;
     private final CommercialApiKeyRepository apiKeyRepository;
     private final SnapshotRecordRepository snapshotRecordRepository;
+    private final UserRoleRepository userRoleRepository;
     private final EntityManager entityManager;
 
     /** {@inheritDoc} */
@@ -168,6 +170,9 @@ public class DirectoryExportService {
         boolean active = "active".equals(record.getLifecycleStatus());
         return DirectoryExportRecord.builder()
                 .userId(UUID.fromString(record.getSourceUserId()))
+                .email(record.getEmail())
+                .displayName(record.getDisplayName())
+                .roleName(record.getRoleName())
                 .isActive(active)
                 .deleted(deleted)
                 .sourceUpdatedAt(record.getSourceUpdatedAt())
@@ -203,11 +208,19 @@ public class DirectoryExportService {
             } else {
                 lifecycleStatus = "active";
             }
+            String roleName = null;
+            var userRole = userRoleRepository.findByUserIdAndTenantId(user.getId(), tenantId).orElse(null);
+            if (userRole != null && userRole.getRole() != null) {
+                roleName = userRole.getRole().getName();
+            }
             SnapshotRecord record = SnapshotRecord.builder()
                     .snapshotId(snapshotId)
                     .tenantId(tenantId)
                     .sourceUserId(user.getId().toString())
                     .lifecycleStatus(lifecycleStatus)
+                    .email(user.getEmail())
+                    .displayName(user.getDisplayName())
+                    .roleName(roleName)
                     .sourceUpdatedAt(user.getUpdatedAt() != null ? user.getUpdatedAt() : Instant.EPOCH)
                     .exportOrder(exportOrder++)
                     .build();

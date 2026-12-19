@@ -36,6 +36,7 @@ import com.shivang.crm.modules.commercial.repository.CommercialApiKeyRepository;
 import com.shivang.crm.modules.commercial.repository.SnapshotRecordRepository;
 import com.shivang.crm.modules.commercial.service.CommercialApiKeyService;
 import com.shivang.crm.modules.commercial.service.DirectoryExportService;
+import com.shivang.crm.modules.rbac.repository.UserRoleRepository;
 import com.shivang.crm.shared.exception.UnauthorizedException;
 
 import jakarta.persistence.EntityManager;
@@ -64,6 +65,9 @@ class DirectoryExportServiceTest {
     private SnapshotRecordRepository snapshotRecordRepository;
 
     @Mock
+    private UserRoleRepository userRoleRepository;
+
+    @Mock
     private EntityManager entityManager;
 
     private DirectoryExportService service;
@@ -72,7 +76,7 @@ class DirectoryExportServiceTest {
     @BeforeEach
     void setUp() {
         service = new DirectoryExportService(userRepository, apiKeyRepository,
-                snapshotRecordRepository, entityManager);
+                snapshotRecordRepository, userRoleRepository, entityManager);
         tenantId = UUID.randomUUID();
         String hash = CommercialApiKeyService.sha256Hex(HEADER);
         when(apiKeyRepository.findByKeyHashAndIsActiveTrue(hash))

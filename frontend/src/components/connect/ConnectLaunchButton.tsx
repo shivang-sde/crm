@@ -63,13 +63,13 @@ export function ConnectLaunchButton({ className }: { className?: string }) {
         variant="outline"
         onClick={open}
         disabled={busy || isLoading || blocked}
-        title={blocked ? blockerText || "Connect is not available for your account." : "Open Allatone Connect"}
+        title={blocked ? blockerText || "Connect is not available for your account." : "Open Sellpark Connect"}
         aria-describedby={failure ? "connect-launch-failure" : undefined}
         className="h-9 gap-1.5 px-3"
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ExternalLink className="h-4 w-4" aria-hidden="true" />}
         <span className="hidden sm:inline">{busy ? "Opening Connect…" : "Connect"}</span>
-        <span className="sr-only sm:hidden">Open Allatone Connect</span>
+        <span className="sr-only sm:hidden">Open Sellpark Connect</span>
       </Button>
 
       {blocked && blockerText && !failure && (
