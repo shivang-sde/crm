@@ -16,7 +16,7 @@ public interface LeadCustomFieldRepository extends JpaRepository<LeadCustomField
 
     java.util.Optional<LeadCustomField> findByIdAndTenantId(java.util.UUID id, java.util.UUID tenantId);
 
-    @Query("SELECT lcf FROM LeadCustomField lcf WHERE lcf.tenantId = :tenantId AND lcf.isActive = true ORDER BY lcf.displayOrder ASC")
+    @Query("SELECT lcf FROM LeadCustomField lcf WHERE lcf.tenantId = :tenantId AND lcf.isActive = true AND lcf.deleted = false ORDER BY lcf.displayOrder ASC")
     List<LeadCustomField> findActiveFieldsByTenant(@Param("tenantId") UUID tenantId);
 
     @Query("SELECT lcf FROM LeadCustomField lcf WHERE lcf.tenantId = :tenantId AND lcf.fieldKey = :fieldKey AND lcf.isActive = true AND lcf.deleted = false")
