@@ -59,7 +59,7 @@ export function ClickToCallButton({
 
   const hasNoProvider = !providersLoading && providers.length === 0;
   const disabled = isLoading || providersLoading || hasNoProvider;
-  const buttonLabel = isLoading ? "Calling…" : hasNoProvider ? "Calling unavailable" : label;
+  const buttonLabel = isLoading ? "Calling…" : hasNoProvider ? "Call N/A" : label;
 
   if (!canCall) {
     return null;
@@ -72,7 +72,7 @@ export function ClickToCallButton({
           <Phone className="h-4 w-4" />
           {buttonLabel}
         </Button>
-        <span className="text-xs text-muted-foreground">Configure a calling provider to use Click to Call</span>
+        <span className="text-xs text-muted-foreground">N/A</span>
       </div>
     );
   }

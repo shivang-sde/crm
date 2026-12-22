@@ -57,7 +57,7 @@ export function LeadDetail({ lead }: LeadDetailProps) {
               entityType="lead"
               entityId={lead.id}
               phoneNumber={lead.phone}
-              label="Call lead"
+              label="Call"
               variant="outline"
               size="sm"
             />
