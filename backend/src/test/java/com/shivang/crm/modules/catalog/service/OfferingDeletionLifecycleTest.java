@@ -58,7 +58,8 @@ class OfferingDeletionLifecycleTest {
         service = new OfferingService(
                 offeringRepository, entitlementRepository, dealLineItemRepository,
                 mock(com.shivang.crm.shared.event.CanonicalCrmEventPublisher.class),
-                offeringMapper, userRepository, activityService);
+                offeringMapper, userRepository, activityService,
+                mock(com.shivang.crm.modules.rbac.service.RecordScopeGuard.class));
 
         tenantId = UUID.randomUUID();
         actorId = UUID.randomUUID();

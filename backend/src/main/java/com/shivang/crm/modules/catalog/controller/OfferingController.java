@@ -75,8 +75,16 @@ public class OfferingController {
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
         UUID tenantId = currentTenantId();
-        Page<OfferingResponse> offerings = offeringService.listOfferings(tenantId, search, offeringType, billingType,
-                active, ownerUserId, page, size);
+        Page<OfferingResponse> offerings = offeringService.listOfferings(
+                tenantId,
+                currentUserId(),
+                search,
+                offeringType,
+                billingType,
+                active,
+                ownerUserId,
+                page,
+                size);
         Map<String, Object> meta = Map.of(
                 "page", offerings.getNumber(),
                 "size", offerings.getSize(),

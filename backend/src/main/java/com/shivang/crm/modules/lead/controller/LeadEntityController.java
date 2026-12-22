@@ -125,6 +125,11 @@ public class LeadEntityController {
         UUID tenantId = currentTenantId();
         UUID userId = currentUserId();
         String noteText = request.get("note");
+        if (noteText == null || noteText.isBlank()) {
+            throw new com.shivang.crm.shared.exception.BusinessException(
+                    "VALIDATION_ERROR",
+                    "Note is required");
+        }
 
         // RBAC-7: parent lead must be within the caller's write scope.
         leadService.assertLeadAccessible(tenantId, leadId, "write");

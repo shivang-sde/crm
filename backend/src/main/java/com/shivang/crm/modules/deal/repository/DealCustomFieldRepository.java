@@ -24,4 +24,9 @@ public interface DealCustomFieldRepository extends JpaRepository<DealCustomField
 
     @Query("SELECT dcf FROM DealCustomField dcf WHERE dcf.tenantId = :tenantId AND dcf.fieldKey = :fieldKey")
     Optional<DealCustomField> findByTenantIdAndFieldKey(@Param("tenantId") UUID tenantId, @Param("fieldKey") String fieldKey);
+
+    @Query("SELECT dcf FROM DealCustomField dcf WHERE dcf.tenantId = :tenantId AND LOWER(dcf.fieldLabel) = LOWER(:fieldLabel)")
+    Optional<DealCustomField> findByTenantIdAndFieldLabel(
+            @Param("tenantId") UUID tenantId,
+            @Param("fieldLabel") String fieldLabel);
 }

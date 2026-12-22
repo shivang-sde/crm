@@ -39,6 +39,14 @@ class DefaultRoleConfigEmployeeScopeTest {
     }
 
     @Test
+    void employeeIsGrantedReportReadAtOwnScope() {
+        Permission reportRead = permission("report", "read");
+
+        assertThat(config.isEmployeePermission(reportRead)).isTrue();
+        assertThat(scopeGrantedToEmployee(reportRead)).isEqualTo("OWN");
+    }
+
+    @Test
     void employeeScopeIsOwnForEveryGrantedModule() {
         for (String module : DefaultRoleConfig.EMPLOYEE_MODULES) {
             for (String action : DefaultRoleConfig.EMPLOYEE_ACTIONS) {

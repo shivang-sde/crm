@@ -45,11 +45,18 @@ export class ApiHelper {
       params: options?.params as Record<string, string | number | boolean> | undefined,
     });
 
-    const body = (await response.json()) as ApiResponse<T>;
-    if (!response.ok() || !body.success) {
-      throw new Error(body.error?.message || `${method.toUpperCase()} ${url} failed: ${response.status()}`);
+    const body = (await response.json()) as ApiResponse<T> | T;
+    if (!response.ok()) {
+      throw new Error((body as ApiResponse<T>)?.error?.message || `${method.toUpperCase()} ${url} failed: ${response.status()}`);
     }
-    return unwrapResponse(body);
+    if (body && typeof body === 'object' && 'success' in (body as Record<string, unknown>)) {
+      const wrapped = body as ApiResponse<T>;
+      if (!wrapped.success) {
+        throw new Error(wrapped.error?.message || `${method.toUpperCase()} ${url} failed: ${response.status()}`);
+      }
+      return unwrapResponse(wrapped);
+    }
+    return body as T;
   }
 
   setAuth(token: string): void {
@@ -192,7 +199,8 @@ export class ApiHelper {
   async convertLead(leadId: string, data: any): Promise<any> { return this.requestWithAuth<any>('post', `/leads/${leadId}/convert`, { data }); }
   async listTasks(params: Record<string, string|number|boolean> = {}): Promise<any> {
     const qs = new URLSearchParams(); Object.entries(params).forEach(([k,v])=> qs.set(k,String(v)));
-    return this.requestWithAuth<any>('get', `/tasks?${qs.toString()}`);
+    const res = await this.requestWithAuth<any>('get', `/tasks?${qs.toString()}`);
+    return res?.content ?? res?.data ?? res;
   }
   async createTask(data: any): Promise<any> { return this.requestWithAuth<any>('post', '/tasks', { data }); }
   async getTask(id: string): Promise<any> { return this.requestWithAuth<any>('get', `/tasks/${id}`); }

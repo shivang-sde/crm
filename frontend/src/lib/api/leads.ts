@@ -127,8 +127,10 @@ export const leadApi = {
     return unwrapResponse(response);
   },
 
-  listSources: async () => {
-    const response = await api.get<ApiResponse<LeadSourceSummary[]>>("/lead-sources");
+  listSources: async (includeInactive = false) => {
+    const response = await api.get<ApiResponse<LeadSourceSummary[]>>("/lead-sources", {
+      params: { includeInactive },
+    });
     return unwrapResponse(response);
   },
 

@@ -7,11 +7,20 @@ export interface Role {
   parentRoleName: string | null;
   isDefault: boolean;
   userCount: number;
+  users?: RoleUser[];
   permissions?: RolePermission[];
   createdAt: string;
   updatedAt: string;
 }
 
+
+export interface RoleUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  isActive: boolean;
+}
 
 export interface Permission {
   id: string;

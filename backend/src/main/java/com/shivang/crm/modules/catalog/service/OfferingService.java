@@ -67,6 +67,7 @@ public class OfferingService {
     private final OfferingMapper offeringMapper;
     private final UserRepository userRepository;
     private final ActivityService activityService;
+    private final com.shivang.crm.modules.rbac.service.RecordScopeGuard recordScopeGuard;
 
     public OfferingResponse createOffering(UUID tenantId, UUID userId, OfferingCreateRequest request) {
         log.info("Creating offering for tenant {}", tenantId);
@@ -76,6 +77,11 @@ public class OfferingService {
 
         if (offeringRepository.existsByTenantIdAndCodeIgnoreCaseAndDeletedFalse(tenantId, request.getCode())) {
             throw new BusinessException("DUPLICATE_OFFERING_CODE", "An offering with the same code already exists");
+        }
+        if (offeringRepository.existsByTenantIdAndNameIgnoreCaseAndDeletedFalse(tenantId, request.getName())) {
+            throw new BusinessException(
+                    "DUPLICATE_OFFERING_NAME",
+                    "Duplicate offering name is not allowed.");
         }
 
         Offering offering = offeringMapper.toEntity(request);
@@ -115,10 +121,15 @@ public class OfferingService {
     }
 
     @Transactional(readOnly = true)
-    public Page<OfferingResponse> listOfferings(UUID tenantId, String search, OfferingType offeringType,
+    public Page<OfferingResponse> listOfferings(UUID tenantId, UUID userId, String search, OfferingType offeringType,
             BillingType billingType, Boolean active, UUID ownerUserId, int page, int size) {
+        String accessScope = recordScopeGuard.requireScope(tenantId, userId, "offering", "read");
+        List<UUID> teamUserIds = "TEAM".equals(accessScope)
+                ? userRepository.findTeamUserIdsByManagerAndTenant(tenantId, userId)
+                : List.of();
         Specification<Offering> spec = OfferingSpecifications.buildSpecification(
-                tenantId, search, offeringType, billingType, active, ownerUserId);
+                tenantId, search, offeringType, billingType, active, ownerUserId,
+                accessScope, userId, teamUserIds);
         Pageable pageable = PageRequest.of(page, size);
         return offeringRepository.findAll(spec, pageable).map(this::toResponse);
     }
@@ -136,6 +147,17 @@ public class OfferingService {
 
         normalizeUpdateRequest(request);
         validateUpdateRequest(request, offering);
+
+        if (request.getName() != null
+                && !request.getName().equalsIgnoreCase(offering.getName())
+                && offeringRepository.existsByTenantIdAndNameIgnoreCaseAndIdNotAndDeletedFalse(
+                        tenantId,
+                        request.getName(),
+                        id)) {
+            throw new BusinessException(
+                    "DUPLICATE_OFFERING_NAME",
+                    "Duplicate offering name is not allowed.");
+        }
 
         // L3.0-P6: snapshot the lifecycle flag and the editable fields before
         // mutating, so the correct single event can be chosen afterwards.
@@ -418,6 +440,9 @@ Offering updated = offeringRepository.save(offering);
     }
 
     private void normalizeRequest(OfferingCreateRequest request) {
+        if (request.getName() != null) {
+            request.setName(request.getName().trim());
+        }
         if (request.getCode() != null) {
             request.setCode(request.getCode().trim().toUpperCase());
         }
@@ -430,6 +455,9 @@ Offering updated = offeringRepository.save(offering);
     }
 
     private void normalizeUpdateRequest(OfferingUpdateRequest request) {
+        if (request.getName() != null) {
+            request.setName(request.getName().trim());
+        }
         if (request.getCode() != null) {
             request.setCode(request.getCode().trim().toUpperCase());
         }

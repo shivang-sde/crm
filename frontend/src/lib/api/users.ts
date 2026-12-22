@@ -33,6 +33,11 @@ export const userApi = {
     return unwrapResponse(response);
   },
 
+  getTeamUsers: async () => {
+    const response = await api.get<ApiResponse<User[]>>("/users/team");
+    return unwrapResponse(response);
+  },
+
   getUser: async (userId: string) => {
     const response = await api.get<ApiResponse<User>>(`/users/${userId}`);
     return unwrapResponse(response);

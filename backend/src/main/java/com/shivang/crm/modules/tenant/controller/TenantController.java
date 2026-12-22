@@ -9,6 +9,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -74,6 +76,42 @@ public class TenantController {
                 role);
 
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{tenantId}/activate")
+    @PreAuthorize("@rbac.has(authentication, 'tenant', 'write')")
+    public ResponseEntity<ApiResponse<TenantResponseDTO>> activateTenant(
+            @PathVariable UUID tenantId,
+            Authentication authentication) {
+        TenantResponseDTO response = tenantService.activateTenant(
+                tenantId,
+                UUID.fromString((String) authentication.getPrincipal()),
+                UserUtil.getUserRole(authentication));
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{tenantId}/deactivate")
+    @PreAuthorize("@rbac.has(authentication, 'tenant', 'write')")
+    public ResponseEntity<ApiResponse<TenantResponseDTO>> deactivateTenant(
+            @PathVariable UUID tenantId,
+            Authentication authentication) {
+        TenantResponseDTO response = tenantService.deactivateTenant(
+                tenantId,
+                UUID.fromString((String) authentication.getPrincipal()),
+                UserUtil.getUserRole(authentication));
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @DeleteMapping("/{tenantId}")
+    @PreAuthorize("@rbac.has(authentication, 'tenant', 'delete')")
+    public ResponseEntity<ApiResponse<String>> deleteTenant(
+            @PathVariable UUID tenantId,
+            Authentication authentication) {
+        tenantService.deleteTenant(
+                tenantId,
+                UUID.fromString((String) authentication.getPrincipal()),
+                UserUtil.getUserRole(authentication));
+        return ResponseEntity.ok(ApiResponse.success("Tenant deleted successfully"));
     }
 
 }

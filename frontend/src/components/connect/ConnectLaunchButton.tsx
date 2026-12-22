@@ -50,7 +50,15 @@ export function ConnectLaunchButton({ className }: { className?: string }) {
       // The handoff token and the exchange stay inside this call.
       await launchConnectSession();
     } catch (err) {
-      setFailure(describeConnectFailure(err));
+      if (err instanceof Error && err.message === "POPUP_BLOCKED") {
+        setFailure({
+          code: "POPUP_BLOCKED",
+          title: "Popup blocked",
+          message: "Your browser blocked the new tab. Allow popups for this site and try again.",
+        });
+      } else {
+        setFailure(describeConnectFailure(err));
+      }
       setBusy(false);
     }
   }, []);

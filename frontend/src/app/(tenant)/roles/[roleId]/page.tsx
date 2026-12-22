@@ -66,9 +66,8 @@ function RoleDetailView({ role }: { role: Role }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const userRole = useAuthStore((s) => s.userRole);
-  const isAdminRole = role.name === "ADMIN";
-  const isSuperadmin = userRole === "SUPERADMIN";
-  const canEdit = !isAdminRole || isSuperadmin;
+  const isPlatformDefaultRole = role.name === "SUPERADMIN" || role.name === "RESELLER";
+  const canEdit = !isPlatformDefaultRole;
 
   // Local draft: edited freely, submitted as one complete set on save.
   const [name, setName] = useState(role.name);
@@ -152,7 +151,7 @@ function RoleDetailView({ role }: { role: Role }) {
         </div>
         <div className="rounded-md border border-amber-200 bg-amber-50 p-4">
           <p className="text-sm font-medium text-amber-800">This role is restricted</p>
-          <p className="text-xs text-amber-700 mt-1">The ADMIN role can only be managed by a SUPERADMIN. Your current role ({userRole ?? "unknown"}) does not have permission to modify it. The backend will reject any direct API attempts with 403.</p>
+          <p className="text-xs text-amber-700 mt-1">Platform default roles cannot be modified. Your current role ({userRole ?? "unknown"}) cannot change this role.</p>
         </div>
         <div className="bg-white p-6 rounded-lg border shadow-sm opacity-60">
           <p className="text-sm text-gray-500">Permission matrix is read-only.</p>
@@ -191,9 +190,23 @@ function RoleDetailView({ role }: { role: Role }) {
           <div className="bg-white p-6 rounded-lg border shadow-sm">
             <div className="flex items-center gap-2 text-gray-600 mb-6 pb-6 border-b">
               <Users className="w-5 h-5" />
-              <span className="font-medium">{role.userCount || 0} Users</span>
+              <span className="font-medium">{role.userCount ?? role.users?.length ?? 0} Users</span>
               <span className="text-sm">assigned to this role</span>
             </div>
+
+            {role.users && role.users.length > 0 && (
+              <div className="mb-6 pb-6 border-b">
+                <p className="text-sm font-medium mb-2">Staff</p>
+                <ul className="space-y-1 text-sm text-gray-600">
+                  {role.users.map((user) => (
+                    <li key={user.id} className="truncate">
+                      {user.firstName} {user.lastName}
+                      <span className="text-xs text-gray-400"> ({user.email})</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <FieldGroup>
               <Field>

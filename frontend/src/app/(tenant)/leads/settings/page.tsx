@@ -54,7 +54,10 @@ function LeadSettingsContent() {
 
 export default function LeadSettingsPage() {
   return (
-    <ProtectedRoute requiredPermission={{ module: "lead", action: "write" }}>
+    <ProtectedRoute
+      requiredPermission={{ module: "lead", action: "write" }}
+      allowedRoles={["ADMIN", "MANAGER"]}
+    >
       <LeadSettingsContent />
     </ProtectedRoute>
   );

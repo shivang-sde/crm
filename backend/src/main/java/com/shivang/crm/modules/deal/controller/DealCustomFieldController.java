@@ -19,6 +19,7 @@ import com.shivang.crm.modules.deal.dto.DealCustomFieldCreateRequest;
 import com.shivang.crm.modules.deal.dto.DealCustomFieldResponse;
 import com.shivang.crm.modules.deal.service.DealCustomFieldService;
 import com.shivang.crm.shared.dto.ApiResponse;
+import com.shivang.crm.util.UserUtil;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -55,7 +56,8 @@ public class DealCustomFieldController {
         log.info("POST /api/v1/deal-custom-fields - Creating deal custom field");
 
         UUID tenantId = currentTenantId();
-        DealCustomFieldResponse fieldResponse = dealCustomFieldService.createField(tenantId, request);
+        DealCustomFieldResponse fieldResponse =
+                dealCustomFieldService.createField(tenantId, UserUtil.currentUserId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(fieldResponse));
     }
 
@@ -68,7 +70,8 @@ public class DealCustomFieldController {
         log.info("PUT /api/v1/deal-custom-fields/{} - Updating deal custom field", id);
 
         UUID tenantId = currentTenantId();
-        DealCustomFieldResponse fieldResponse = dealCustomFieldService.updateField(id, tenantId, request);
+        DealCustomFieldResponse fieldResponse =
+                dealCustomFieldService.updateField(id, tenantId, UserUtil.currentUserId(), request);
         return ResponseEntity.ok(ApiResponse.success(fieldResponse));
     }
 
@@ -80,7 +83,7 @@ public class DealCustomFieldController {
         log.info("DELETE /api/v1/deal-custom-fields/{} - Deleting deal custom field", id);
 
         UUID tenantId = currentTenantId();
-        dealCustomFieldService.deleteField(id, tenantId);
+        dealCustomFieldService.deleteField(id, tenantId, UserUtil.currentUserId());
         return ResponseEntity.ok(ApiResponse.success("Deal custom field deleted successfully"));
     }
 

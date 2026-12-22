@@ -107,6 +107,17 @@ public class UserManagementService {
                 .toList();
     }
 
+    public List<UserResponse> getTeamUsers(UUID currentUserId) {
+        UUID tenantId = parseTenantId()
+                .orElseThrow(() -> new BusinessException(
+                        "INVALID_REQUEST",
+                        "Team users require a tenant context"));
+        return userRepository.findTeamUsersByManagerAndTenant(tenantId, currentUserId)
+                .stream()
+                .map(this::toUserResponse)
+                .toList();
+    }
+
     public List<UUID> getTeamUserIds(UUID userId, UUID tenantId) {
         return userRepository.findTeamUserIdsByManagerAndTenant(tenantId, userId);
     }
@@ -155,6 +166,9 @@ public class UserManagementService {
 
             if (isPlatformRole(targetRole) || !currentTenantId.equals(targetRole.getTenantId())) {
                 throw new BusinessException("FORBIDDEN", "Tenant administrators can only assign tenant-scoped roles");
+            }
+            if ("ADMIN".equalsIgnoreCase(targetRole.getName())) {
+                throw new BusinessException("FORBIDDEN", "Tenant administrators cannot create additional ADMIN users");
             }
 
             Tenant tenant = tenantRepository.findById(currentTenantId)
@@ -207,10 +221,18 @@ public class UserManagementService {
         User user = resolveAccessibleUser(userId);
 
         if (request.getFirstName() != null) {
-            user.setFirstName(request.getFirstName());
+            String firstName = request.getFirstName().trim();
+            if (firstName.isEmpty()) {
+                throw new BusinessException("VALIDATION_ERROR", "First name is required");
+            }
+            user.setFirstName(firstName);
         }
         if (request.getLastName() != null) {
-            user.setLastName(request.getLastName());
+            String lastName = request.getLastName().trim();
+            if (lastName.isEmpty()) {
+                throw new BusinessException("VALIDATION_ERROR", "Last name is required");
+            }
+            user.setLastName(lastName);
         }
         if (request.getIsActive() != null) {
             user.setIsActive(request.getIsActive());
@@ -231,6 +253,9 @@ public class UserManagementService {
                 if (isPlatformRole(targetRole) || !currentTenantId.get().equals(targetRole.getTenantId())) {
                     throw new BusinessException("FORBIDDEN",
                             "Tenant administrators cannot assign platform or cross-tenant roles");
+                }
+                if ("ADMIN".equalsIgnoreCase(targetRole.getName())) {
+                    throw new BusinessException("FORBIDDEN", "Tenant administrators cannot assign the ADMIN role");
                 }
             } else if (!isSuperAdmin(currentUserRole)) {
                 throw new BusinessException("FORBIDDEN", "Only SUPERADMIN may update platform-context user roles");
@@ -375,8 +400,9 @@ public class UserManagementService {
         user.setTenantId(tenantId);
         user.setEmail(request.getEmail().toLowerCase().trim());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setFirstName(request.getFirstName());
-        user.setLastName(request.getLastName());
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+        user.setManagerId(request.getManagerId());
         user.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
         user.setEmailVerified(false);
         user.setRoleId(targetRole.getId());
@@ -402,8 +428,8 @@ public class UserManagementService {
         user.setTenantId(null);
         user.setEmail(request.getEmail().toLowerCase().trim());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setFirstName(request.getFirstName());
-        user.setLastName(request.getLastName());
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
         user.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
         user.setEmailVerified(false);
         user.setRoleId(targetRole.getId());
@@ -434,8 +460,9 @@ public class UserManagementService {
         user.setTenantId(tenantId);
         user.setEmail(request.getEmail().toLowerCase().trim());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setFirstName(request.getFirstName());
-        user.setLastName(request.getLastName());
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+        user.setManagerId(request.getManagerId());
         user.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
         user.setEmailVerified(false);
         user.setRoleId(targetRole.getId());

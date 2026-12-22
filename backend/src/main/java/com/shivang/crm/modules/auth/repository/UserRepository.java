@@ -38,6 +38,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     List<UUID> findTeamUserIdsByManagerAndTenant(@Param("tenantId") UUID tenantId,
                                                  @Param("managerId") UUID managerId);
 
+    @Query("SELECT u FROM User u WHERE u.tenantId = :tenantId AND u.managerId = :managerId AND u.isActive = true AND u.deleted = false")
+    List<User> findTeamUsersByManagerAndTenant(
+            @Param("tenantId") UUID tenantId,
+            @Param("managerId") UUID managerId);
+
 
         @Query("SELECT u FROM User u WHERE u.id = :id AND u.tenantId = :tenantId")
         Optional<User> findByIdAndTenantId(@Param("id") UUID id, @Param("tenantId") UUID tenantId);

@@ -35,10 +35,10 @@ export function useLeadStatuses() {
   });
 }
 
-export function useLeadSources() {
+export function useLeadSources(includeInactive = false) {
   return useQuery({
-    queryKey: ["lead-sources"],
-    queryFn: () => leadApi.listSources(),
+    queryKey: ["lead-sources", { includeInactive }],
+    queryFn: () => leadApi.listSources(includeInactive),
   });
 }
 
@@ -89,7 +89,8 @@ export function useUpdateLead() {
       queryClient.invalidateQueries({ queryKey: ["leads", id] });
       toast.success("Lead updated successfully");
     },
-    onError: () => toast.error("Failed to update lead"),
+    onError: (error: { response?: { data?: { error?: { message?: string } } } }) =>
+      toast.error(error?.response?.data?.error?.message || "Failed to update lead"),
   });
 }
 
@@ -134,7 +135,8 @@ export function useAssignLead() {
       queryClient.invalidateQueries({ queryKey: ["lead-activities", id] });
       toast.success("Lead assigned successfully");
     },
-    onError: () => toast.error("Failed to assign lead"),
+    onError: (error: { response?: { data?: { error?: { message?: string } } } }) =>
+      toast.error(error?.response?.data?.error?.message || "Failed to assign lead"),
   });
 }
 
@@ -149,7 +151,8 @@ export function useChangeLeadStatus() {
       queryClient.invalidateQueries({ queryKey: ["lead-activities", id] });
       toast.success("Lead status updated");
     },
-    onError: () => toast.error("Failed to change lead status"),
+    onError: (error: { response?: { data?: { error?: { message?: string } } } }) =>
+      toast.error(error?.response?.data?.error?.message || "Failed to change lead status"),
   });
 }
 

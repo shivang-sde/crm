@@ -37,7 +37,7 @@ export const test = base.extend<{
       await page.getByLabel('Email Address').fill(email);
       await page.getByLabel('Password').fill(password);
       await page.getByRole('button', { name: 'Sign In' }).click();
-      await page.waitForURL('**/home', { timeout: 15000 });
+      await page.waitForURL('**/dashboard', { timeout: 15000 });
     };
 
     const clearAuth = async (context: BrowserContext): Promise<void> => {

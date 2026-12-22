@@ -7,6 +7,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
 import { useOfferings, useCreateOffering, useUpdateOffering, useDeleteOffering, useToggleOfferingStatus } from "@/lib/hooks/offerings";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { OfferingForm } from "@/components/offerings/OfferingForm/OfferingForm";
@@ -16,6 +27,7 @@ export default function OfferingsPage() {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<OfferingResponse | null>(null);
+  const [toDelete, setToDelete] = useState<OfferingResponse | null>(null);
 
   const { canEditOfferings, canDeleteOfferings } = usePermissions();
 
@@ -42,6 +54,8 @@ export default function OfferingsPage() {
 
   const handleDelete = async (id: string) => {
     await deleteOffering.mutateAsync(id);
+    setToDelete(null);
+    toast.success("Offering deleted successfully");
   };
 
   const handleToggle = async (offering: OfferingResponse) => {
@@ -116,7 +130,7 @@ export default function OfferingsPage() {
                       </Button>
                     )}
                     {canDeleteOfferings && (
-                      <Button variant="destructive" size="sm" onClick={() => handleDelete(offering.id)}>
+                      <Button variant="destructive" size="sm" onClick={() => setToDelete(offering)}>
                         <Trash2 className="mr-2 h-4 w-4" /> Delete
                       </Button>
                     )}
@@ -127,6 +141,26 @@ export default function OfferingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!toDelete} onOpenChange={(open) => !open && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete offering?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this Offering?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteOffering.isPending}
+              onClick={() => toDelete && handleDelete(toDelete.id)}
+            >
+              Yes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -174,15 +174,27 @@ export function describeConnectFailure(err: unknown): ConnectFailure {
  * Throws the original error so the caller can describe it; nothing is logged.
  */
 export async function launchConnectSession(): Promise<void> {
-  const handoff = await connectApi.initiateHandoff();
+  // Open a new tab synchronously from the user click to avoid popup blockers.
+  const newTab = window.open("about:blank", "_blank", "noopener,noreferrer");
+  if (!newTab) {
+    throw new Error("POPUP_BLOCKED");
+  }
 
-  // Plain axios, not the CRM client: the CRM bearer token must not be sent to
-  // Connect, and Connect's cookies belong to Connect's own origin.
-  await axios.post(
-    `${CONNECT_API_URL}/connect/exchange-crm-handoff`,
-    { token: handoff.token },
-    { withCredentials: true, timeout: 20_000, headers: { "Content-Type": "application/json" } },
-  );
+  try {
+    const handoff = await connectApi.initiateHandoff();
 
-  window.location.assign(CONNECT_URL);
+    // Plain axios, not the CRM client: the CRM bearer token must not be sent to
+    // Connect, and Connect's cookies belong to Connect's own origin.
+    await axios.post(
+      `${CONNECT_API_URL}/connect/exchange-crm-handoff`,
+      { token: handoff.token },
+      { withCredentials: true, timeout: 20_000, headers: { "Content-Type": "application/json" } },
+    );
+
+    // Navigate the already-opened tab; the handoff token never appears in the URL.
+    newTab.location.href = CONNECT_URL;
+  } catch (e) {
+    try { newTab.close(); } catch (_) { /* ignore */ }
+    throw e;
+  }
 }

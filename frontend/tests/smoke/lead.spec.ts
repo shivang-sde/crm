@@ -16,11 +16,12 @@ test.describe('@smoke Lead Creation', () => {
     await expect(page.getByRole('button', { name: 'Create Lead' })).toBeVisible({ timeout: 15000 });
     await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(()=>{});
 
+    const stamp = Date.now();
     const testLead = {
       firstName: 'E2E',
-      lastName: `TestLead-${Date.now()}`,
-      email: `e2e-lead-${Date.now()}@example.com`,
-      phone: '+15551234567',
+      lastName: `TestLead-${stamp}`,
+      email: `e2e-lead-${stamp}@example.com`,
+      phone: `+1555${String(stamp).slice(-7)}`,
       company: 'E2E Test Company',
     };
 

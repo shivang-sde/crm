@@ -118,7 +118,8 @@ class OfferingEventPublicationTest {
         service = new OfferingService(repository,
                 mock(CustomerEntitlementRepository.class),
                 mock(com.shivang.crm.modules.deal.repository.DealLineItemRepository.class),
-                publisher, mapper, userRepository, activityService);
+                publisher, mapper, userRepository, activityService,
+                mock(com.shivang.crm.modules.rbac.service.RecordScopeGuard.class));
 
         tenantId = UUID.randomUUID();
         actorId = UUID.randomUUID();

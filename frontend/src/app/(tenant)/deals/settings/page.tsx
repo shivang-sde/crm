@@ -49,7 +49,10 @@ function DealSettingsContent() {
 
 export default function DealSettingsPage() {
   return (
-    <ProtectedRoute requiredPermission={{ module: "deal", action: "write" }}>
+    <ProtectedRoute
+      requiredPermission={{ module: "deal", action: "write" }}
+      allowedRoles={["ADMIN", "MANAGER"]}
+    >
       <DealSettingsContent />
     </ProtectedRoute>
   );

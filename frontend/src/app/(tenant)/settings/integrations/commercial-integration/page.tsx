@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Copy, Key, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { ProtectedRoute } from "@/components/shared/ProtectedRoute";
 import { SettingsLayout } from "@/components/settings/SettingsLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { useCommercialKeyStatus, useCommercialRotate } from "@/lib/hooks/commercial-integration";
 import { apiErrorMessage } from "@/lib/api/api-utils";
 
-export default function CommercialIntegrationPage() {
+function CommercialIntegrationContent() {
   const { data: status, isLoading, error, refetch } = useCommercialKeyStatus();
   const rotate = useCommercialRotate();
   const [plainKey, setPlainKey] = useState<string | null>(null);
@@ -249,5 +250,13 @@ export default function CommercialIntegrationPage() {
         </Card>
       </div>
     </SettingsLayout>
+  );
+}
+
+export default function CommercialIntegrationPage() {
+  return (
+    <ProtectedRoute allowedRoles={["ADMIN", "PLATFORM_ADMIN", "SUPER_ADMIN"]}>
+      <CommercialIntegrationContent />
+    </ProtectedRoute>
   );
 }

@@ -265,7 +265,7 @@ class DealStageAuthorizationTest {
 
         assertThat(catchThrowable(() -> service.createDealStage(tenantId, userId, createRequest())))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("A stage with this name already exists");
+                .hasMessageContaining("Duplicate stage is not allowed.");
     }
 
     // --- reads stay unguarded by configuration scope ---

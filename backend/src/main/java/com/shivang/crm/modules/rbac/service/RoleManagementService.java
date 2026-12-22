@@ -3,12 +3,15 @@ package com.shivang.crm.modules.rbac.service;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.shivang.crm.modules.auth.entity.User;
+import com.shivang.crm.modules.auth.repository.UserRepository;
 import com.shivang.crm.modules.auth.security.TenantContext;
 import com.shivang.crm.modules.rbac.dto.request.CreateRoleRequest;
 import com.shivang.crm.modules.rbac.dto.request.PermissionScopeRequest;
@@ -24,6 +27,7 @@ import com.shivang.crm.modules.rbac.repository.RoleRepository;
 import com.shivang.crm.modules.rbac.repository.UserRoleRepository;
 import com.shivang.crm.modules.user.dto.response.PermissionResponse;
 import com.shivang.crm.modules.user.dto.response.RoleResponse;
+import com.shivang.crm.modules.user.dto.response.RoleUserResponse;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.exception.PermissionDeniedException;
 import com.shivang.crm.shared.exception.ResourceNotFoundException;
@@ -50,7 +54,11 @@ public class RoleManagementService {
 
     private static final String DELEGATION_DENIED = "DELEGATION_DENIED";
 
+    private static final Set<String> DEFAULT_SYSTEM_ROLE_NAMES =
+            Set.of("SUPERADMIN", "RESELLER", "ADMIN", "MANAGER", "EMPLOYEE");
+
     private final RoleRepository roleRepository;
+    private final UserRepository userRepository;
     private final PermissionRepository permissionRepository;
     private final RolePermissionRepository rolePermissionRepository;
     private final UserRoleRepository userRoleRepository;
@@ -84,7 +92,38 @@ public class RoleManagementService {
     }
 
     List<RolePermission> permissions = rolePermissionRepository.findByRoleId(role.getId());
-    return roleMapper.toRoleResponse(role, permissions);
+    return buildRoleResponse(role, permissions);
+    }
+
+    /**
+     * Builds a role response including its default flag, the full staff list
+     * assigned to the role, and the exact count (TC_32).
+     */
+    private RoleResponse buildRoleResponse(Role role, List<RolePermission> permissions) {
+        RoleResponse response = roleMapper.toRoleResponse(role, permissions);
+        response.setIsDefault(DEFAULT_SYSTEM_ROLE_NAMES.contains(role.getName()));
+
+        List<UUID> assignedUserIds = userRoleRepository.findByRoleId(role.getId()).stream()
+                .map(UserRole::getUserId)
+                .distinct()
+                .toList();
+        List<User> staff = assignedUserIds.isEmpty()
+                ? List.of()
+                : userRepository.findAllById(assignedUserIds).stream()
+                        .filter(user -> !Boolean.TRUE.equals(user.getDeleted()))
+                        .toList();
+
+        response.setUserCount(staff.size());
+        response.setUsers(staff.stream()
+                .map(user -> RoleUserResponse.builder()
+                        .id(user.getId())
+                        .firstName(user.getFirstName())
+                        .lastName(user.getLastName())
+                        .email(user.getEmail())
+                        .isActive(user.getIsActive())
+                        .build())
+                .toList());
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +135,7 @@ public class RoleManagementService {
         
         return roles.stream().map(role -> {
             List<RolePermission> permissions = rolePermissionRepository.findByRoleId(role.getId());
-            return roleMapper.toRoleResponse(role, permissions);
+            return buildRoleResponse(role, permissions);
         }).collect(Collectors.toList());
     }
 
@@ -132,7 +171,7 @@ public class RoleManagementService {
         saveRolePermissions(role.getId(), request.getPermissions());
 
         List<RolePermission> permissions = rolePermissionRepository.findByRoleId(role.getId());
-        return roleMapper.toRoleResponse(role, permissions);
+        return buildRoleResponse(role, permissions);
     }
 
     public RoleResponse updateRole(UUID roleId, UpdateRoleRequest request) {
@@ -142,7 +181,7 @@ public class RoleManagementService {
         
         Role role = roleRepository.findById(roleId)
             .orElseThrow(() -> new ResourceNotFoundException("Role", roleId.toString()));
-            
+
         if (tenantId == null) {
             if (role.getTenantId() != null && !isSuperadmin) {
                 throw new BusinessException("FORBIDDEN", "Cannot modify tenant roles from platform context");
@@ -151,29 +190,38 @@ public class RoleManagementService {
             throw new BusinessException("FORBIDDEN", "Cannot modify platform or cross-tenant roles");
         }
 
-        if (List.of("SUPERADMIN", "RESELLER", "ADMIN", "MANAGER", "EMPLOYEE").contains(role.getName())) {
-            if (!isSuperadmin || List.of("SUPERADMIN", "RESELLER").contains(role.getName())) {
-                throw new BusinessException("FORBIDDEN", "Cannot modify default system roles");
-            }
+        // Platform default roles are global and stay immutable. Tenant default
+        // system roles (ADMIN, MANAGER, EMPLOYEE) are editable by tenant admins
+        // with admin:role_manage; the tenant boundary is already checked above.
+        if (List.of("SUPERADMIN", "RESELLER").contains(role.getName())) {
+            throw new BusinessException("FORBIDDEN", "Cannot modify default system roles");
         }
 
         // RBAC-6: delegation boundary on the resulting permission set
         // (additions and scope escalations only). Validated before mutation.
         validateDelegationForUpdate(roleId, request.getPermissions());
 
-        role.setName(request.getName().toUpperCase());
+        String normalizedName = request.getName().toUpperCase();
+        roleRepository.findByNameAndTenantId(normalizedName, tenantId)
+                .filter(existing -> !existing.getId().equals(roleId))
+                .ifPresent(existing -> {
+                    throw new BusinessException("ROLE_EXISTS", "A role with this name already exists");
+                });
+
+        role.setName(normalizedName);
         role.setDescription(request.getDescription());
         role = roleRepository.save(role);
 
         // Clear existing permissions and save new ones
         rolePermissionRepository.deleteAll(rolePermissionRepository.findByRoleId(roleId));
+        rolePermissionRepository.flush();
         saveRolePermissions(roleId, request.getPermissions());
 
         // RBAC-8: role permissions changed -> evict every assignee's cache.
         permissionCacheEvictor.evictRoleUsersAfterCommit(roleId);
 
         List<RolePermission> permissions = rolePermissionRepository.findByRoleId(roleId);
-        return roleMapper.toRoleResponse(role, permissions);
+        return buildRoleResponse(role, permissions);
     }
 
     @Transactional(readOnly = true)

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -50,7 +51,7 @@ public class TenantService {
             UUID tenantId = tenantContext.getTenantId();
 
             if (tenantId != null) {
-                Tenant tenant = tenantRepository.findById(tenantId)
+                Tenant tenant = tenantRepository.findByIdAndDeletedFalse(tenantId)
                         .orElseThrow(() -> new BusinessException("NOT_FOUND", "Tenant not found"));
 
                 tenants = List.of(tenant);
@@ -68,7 +69,7 @@ public class TenantService {
     }
 
     public TenantResponseDTO getTenant(UUID tenantId, UUID userId, String userRole) {
-        Tenant tenant = tenantRepository.findById(tenantId)
+        Tenant tenant = tenantRepository.findByIdAndDeletedFalse(tenantId)
                 .orElseThrow(() -> new BusinessException("NOT_FOUND", "Tenant not found"));
 
         // Check authorization
@@ -86,6 +87,39 @@ public class TenantService {
         }
 
         return mapToResponseDTO(tenant);
+    }
+
+    @Transactional
+    public TenantResponseDTO activateTenant(
+            UUID tenantId,
+            UUID currentUserId,
+            String role) {
+        Tenant tenant = resolveTenantForMutation(tenantId, currentUserId, role);
+        tenant.setIsActive(true);
+        tenantRepository.save(tenant);
+        return mapToResponseDTO(tenant);
+    }
+
+    @Transactional
+    public TenantResponseDTO deactivateTenant(
+            UUID tenantId,
+            UUID currentUserId,
+            String role) {
+        Tenant tenant = resolveTenantForMutation(tenantId, currentUserId, role);
+        tenant.setIsActive(false);
+        tenantRepository.save(tenant);
+        return mapToResponseDTO(tenant);
+    }
+
+    @Transactional
+    public void deleteTenant(
+            UUID tenantId,
+            UUID currentUserId,
+            String role) {
+        Tenant tenant = resolveTenantForMutation(tenantId, currentUserId, role);
+        tenant.softDelete(currentUserId);
+        tenant.setIsActive(false);
+        tenantRepository.save(tenant);
     }
 
     @Transactional
@@ -161,7 +195,7 @@ public class TenantService {
                 .currentUsers(currentUsers)
                 .maxUsers(tenant.getMaxUsers())
                 .subscriptionEndDate(tenant.getSubscriptionEndDate())
-                .isActive(tenant.getIsActive())
+                .isActive(isCurrentlyActive(tenant))
                 .createdAt(tenant.getCreatedAt())
                 .updatedAt(tenant.getUpdatedAt());
 
@@ -178,6 +212,24 @@ public class TenantService {
         log.info("tenantResponseDTO===>" + builder.build().toString());
 
         return builder.build();
+    }
+
+    private boolean isCurrentlyActive(Tenant tenant) {
+        if (!Boolean.TRUE.equals(tenant.getIsActive())) {
+            return false;
+        }
+        LocalDate endDate = tenant.getSubscriptionEndDate();
+        return endDate == null || !endDate.isBefore(LocalDate.now());
+    }
+
+    private Tenant resolveTenantForMutation(
+            UUID tenantId,
+            UUID currentUserId,
+            String role) {
+        Tenant tenant = tenantRepository.findByIdAndDeletedFalse(tenantId)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", "Tenant not found"));
+        validateTenantAccess(tenant, currentUserId, role);
+        return tenant;
     }
 
     private void validateTenantAccess(

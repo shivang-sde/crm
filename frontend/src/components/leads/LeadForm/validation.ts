@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const leadFormSchema = z.object({
-  firstName: z.string().min(1, "First name is required"),
+  firstName: z.string().trim().min(1, "First name is required"),
   lastName: z.string().optional(),
   email: z
     .string()

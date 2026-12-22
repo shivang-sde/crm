@@ -41,7 +41,7 @@ import {
 import { LeadSourceCreateRequest, LeadSourceSummary } from "@/types/leads";
 
 export function LeadSourcesAdmin() {
-  const { data: sources, isLoading } = useLeadSources();
+  const { data: sources, isLoading } = useLeadSources(true);
   const createMutation = useCreateLeadSource();
   const updateMutation = useUpdateLeadSource();
   const deleteMutation = useDeleteLeadSource();

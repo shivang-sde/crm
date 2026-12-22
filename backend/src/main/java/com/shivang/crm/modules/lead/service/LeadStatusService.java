@@ -11,6 +11,7 @@ import com.shivang.crm.modules.lead.dto.LeadStatusResponse;
 import com.shivang.crm.modules.lead.entity.LeadStatus;
 import com.shivang.crm.modules.lead.mapper.LeadStatusMapper;
 import com.shivang.crm.modules.lead.repository.LeadStatusRepository;
+import com.shivang.crm.shared.exception.BusinessException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +31,11 @@ public class LeadStatusService {
     public LeadStatusResponse createStatus(UUID tenantId, LeadStatusCreateRequest request) {
         log.info("Creating lead status for tenant: {}", tenantId);
 
+        String name = normalizeName(request.getName());
+        ensureUniqueName(tenantId, name, null);
+
         LeadStatus status = leadStatusMapper.toEntity(request);
+        status.setName(name);
         status.setTenantId(tenantId);
 
         LeadStatus savedStatus = leadStatusRepository.save(status);
@@ -68,7 +73,10 @@ public class LeadStatusService {
         LeadStatus status = leadStatusRepository.findByIdAndTenantId(id, tenantId)
             .orElseThrow(() -> new RuntimeException("Status not found"));
 
-        status.setName(request.getName());
+        String name = normalizeName(request.getName());
+        ensureUniqueName(tenantId, name, id);
+
+        status.setName(name);
         status.setColor(request.getColor());
         status.setDisplayOrder(request.getDisplayOrder());
         status.setIsDefault(request.getIsDefault());
@@ -88,5 +96,19 @@ public class LeadStatusService {
             .orElseThrow(() -> new RuntimeException("Status not found"));
 
         leadStatusRepository.delete(status);
+    }
+
+    private void ensureUniqueName(UUID tenantId, String name, UUID excludedId) {
+        leadStatusRepository.findByTenantIdAndName(tenantId, name)
+                .filter(existing -> excludedId == null || !existing.getId().equals(excludedId))
+                .ifPresent(existing -> {
+                    throw new BusinessException(
+                            "DUPLICATE",
+                            "Duplicate status name is not allowed.");
+                });
+    }
+
+    private static String normalizeName(String name) {
+        return name == null ? null : name.trim();
     }
 }

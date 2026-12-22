@@ -24,9 +24,11 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
     // Get tenants for a specific reseller
     List<Tenant> findByResellerIdOrderByCreatedAtDesc(UUID resellerId);
 
-    @Query("SELECT t FROM Tenant t LEFT JOIN FETCH t.reseller ORDER BY t.createdAt DESC")
+    @Query("SELECT t FROM Tenant t LEFT JOIN FETCH t.reseller WHERE t.deleted = false ORDER BY t.createdAt DESC")
     List<Tenant> findAllWithReseller();
 
-    @Query("SELECT t FROM Tenant t LEFT JOIN FETCH t.reseller WHERE t.resellerId = :resellerId ORDER BY t.createdAt DESC")
+    @Query("SELECT t FROM Tenant t LEFT JOIN FETCH t.reseller WHERE t.resellerId = :resellerId AND t.deleted = false ORDER BY t.createdAt DESC")
     List<Tenant> findByResellerIdWithReseller(@Param("resellerId") UUID resellerId);
+
+    Optional<Tenant> findByIdAndDeletedFalse(UUID id);
 }

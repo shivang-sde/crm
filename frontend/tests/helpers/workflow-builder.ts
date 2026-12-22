@@ -54,7 +54,7 @@ export class WorkflowBuilder {
     let trueNodes: string[] = [];
     for (let i = 0; i < opts.trueActions.length; i++) {
       const a = opts.trueActions[i];
-      const nid = await this.addNode(versionId, { nodeKey: `true_action_${i}`, nodeType: 'ACTION', name: `True ${a.actionType} ${i}`, configuration: { actionType: a.actionType, ...a.config } });
+      const nid = await this.addNode(versionId, { nodeKey: `true_action_${i}`, nodeType: 'ACTION', name: `True ${a.actionType} ${i}`, configuration: { actionType: a.actionType, config: { ...a.config } } });
       trueNodes.push(nid);
       // first true action connects from condition TRUE
       if (i === 0) await this.addEdge(versionId, { sourceNodeId: condId, targetNodeId: nid, edgeKey: 'TRUE', configuration: { outcome: 'TRUE' } });
@@ -71,7 +71,7 @@ export class WorkflowBuilder {
       let fPrev = condId;
       for (let i = 0; i < opts.falseActions.length; i++) {
         const a = opts.falseActions[i];
-        const nid = await this.addNode(versionId, { nodeKey: `false_action_${i}`, nodeType: 'ACTION', name: `False ${a.actionType} ${i}`, configuration: { actionType: a.actionType, ...a.config } });
+        const nid = await this.addNode(versionId, { nodeKey: `false_action_${i}`, nodeType: 'ACTION', name: `False ${a.actionType} ${i}`, configuration: { actionType: a.actionType, config: { ...a.config } } });
         if (i === 0) await this.addEdge(versionId, { sourceNodeId: condId, targetNodeId: nid, edgeKey: 'FALSE', configuration: { outcome: 'FALSE' } });
         else await this.addEdge(versionId, { sourceNodeId: fPrev, targetNodeId: nid });
         fPrev = nid;
@@ -92,7 +92,7 @@ export class WorkflowBuilder {
     const workflowId = await this.createWorkflow(name);
     const versionId = await this.createVersion(workflowId, 'LEAD', 'CREATED');
     const t = await this.addNode(versionId, { nodeKey: 'trigger', nodeType: 'TRIGGER', name: 'Lead Created', configuration: { entityType: 'LEAD', eventType: 'CREATED' } });
-    const a = await this.addNode(versionId, { nodeKey: 'action', nodeType: 'ACTION', name: 'Create Task', configuration: { actionType: 'CREATE_TASK', subject, entityType: '{{entity.entityType}}', entityId: '{{entity.entityId}}' } });
+    const a = await this.addNode(versionId, { nodeKey: 'action', nodeType: 'ACTION', name: 'Create Task', configuration: { actionType: 'CREATE_TASK', config: { subject, entityType: '{{entity.entityType}}', entityId: '{{entity.entityId}}' } } });
     const e = await this.addNode(versionId, { nodeKey: 'end', nodeType: 'END', name: 'End', configuration: {} });
     await this.addEdge(versionId, { sourceNodeId: t, targetNodeId: a });
     await this.addEdge(versionId, { sourceNodeId: a, targetNodeId: e });

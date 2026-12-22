@@ -123,8 +123,8 @@ export function DealStagesAdmin() {
                     />
                   </TableCell>
                   <TableCell>{stage.displayOrder ?? 0}</TableCell>
-                  <TableCell>{stage.isDefault ? "Yes" : "—"}</TableCell>
-                  <TableCell>{stage.isClosed ? "Yes" : "—"}</TableCell>
+                  <TableCell>{stage.isDefault ? "Yes" : "No"}</TableCell>
+                  <TableCell>{stage.isClosed ? "Yes" : "No"}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="icon" onClick={() => openEdit(stage)}>

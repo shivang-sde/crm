@@ -221,7 +221,7 @@ public class DemoDataService {
 
     private DemoReferenceData ensureDemoReferenceData(UUID tenantId, UUID adminUserId, List<DemoDataRecord> records, Map<String, Integer> counts) {
         Map<String, UUID> leadStatuses = ensureLeadStatuses(tenantId, records, counts);
-        Map<String, UUID> leadSources = ensureLeadSources(tenantId, records, counts);
+        Map<String, UUID> leadSources = ensureLeadSources(tenantId, adminUserId, records, counts);
         Map<String, UUID> dealStages = ensureDealStages(tenantId, adminUserId, records, counts);
         
         return new DemoReferenceData(leadStatuses, leadSources, dealStages);
@@ -264,7 +264,7 @@ public class DemoDataService {
         return statusMap;
     }
 
-    private Map<String, UUID> ensureLeadSources(UUID tenantId, List<DemoDataRecord> records, Map<String, Integer> counts) {
+    private Map<String, UUID> ensureLeadSources(UUID tenantId, UUID adminUserId, List<DemoDataRecord> records, Map<String, Integer> counts) {
         List<LeadSourceResponse> existing = leadSourceService.getActiveSources(tenantId);
         Map<String, UUID> sourceMap = new HashMap<>();
 
@@ -283,7 +283,7 @@ public class DemoDataService {
                     .name(name)
                     .isActive(true)
                     .build();
-                LeadSourceResponse created = leadSourceService.createSource(tenantId, createReq);
+                LeadSourceResponse created = leadSourceService.createSource(tenantId, adminUserId, createReq);
                 sourceMap.put(name, created.getId());
                 trackRecord(tenantId, "LEAD_SOURCE", created.getId(), records, counts);
             }

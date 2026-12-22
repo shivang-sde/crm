@@ -59,10 +59,12 @@ public class DealStageService {
         // Authorization first, then business validation, then mutation.
         requireTenantConfigurationScope(tenantId, userId, "write");
 
+        request.setName(request.getName().trim());
+
         // Check for duplicate stage name
         dealStageRepository.findByTenantIdAndName(tenantId, request.getName())
                 .ifPresent(existing -> {
-                    throw new BusinessException("DUPLICATE", "A stage with this name already exists for this tenant");
+                    throw new BusinessException("DUPLICATE", "Duplicate stage is not allowed.");
                 });
 
         DealStage stage = dealStageMapper.toEntity(request);
@@ -118,6 +120,10 @@ public class DealStageService {
 
         requireTenantConfigurationScope(tenantId, userId, "write");
 
+        if (request.getName() != null) {
+            request.setName(request.getName().trim());
+        }
+
         DealStage stage = dealStageRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Deal stage not found"));
 
@@ -125,7 +131,7 @@ public class DealStageService {
         if (request.getName() != null && !request.getName().equals(stage.getName())) {
             dealStageRepository.findByTenantIdAndName(tenantId, request.getName())
                     .ifPresent(existing -> {
-                        throw new BusinessException("DUPLICATE", "A stage with this name already exists");
+                        throw new BusinessException("DUPLICATE", "Duplicate stage is not allowed.");
                     });
         }
 

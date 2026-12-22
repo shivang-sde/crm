@@ -102,6 +102,13 @@ public class LeadService {
     public LeadResponse createLead(UUID tenantId, UUID userId, LeadCreateRequest request) {
         log.info("Creating lead for tenant: {}", tenantId);
 
+        normalizeLeadRequest(request);
+        recordScopeGuard.requireScope(tenantId, userId, "lead", "write");
+        if (request.getOwnerUserId() != null
+                && !request.getOwnerUserId().equals(userId)) {
+            recordScopeGuard.requireScope(tenantId, userId, "lead", "assign");
+        }
+
         // Map request to entity
         Lead lead = leadMapper.toEntity(request);
         lead.setTenantId(tenantId);
@@ -297,6 +304,8 @@ public class LeadService {
     public LeadResponse updateLead(UUID id, UUID tenantId, UUID userId, LeadUpdateRequest request) {
         log.info("Updating lead: {} for tenant: {}", id, tenantId);
 
+        normalizeLeadRequest(request);
+
         String scope = recordScopeGuard.requireScope(tenantId, userId, "lead", "write");
 
         Lead lead = leadRepository.findByIdAndTenantId(id, tenantId)
@@ -313,7 +322,7 @@ public class LeadService {
             id
         )
         .ifPresent(existing -> {
-            throw new RuntimeException("Email already exists");
+            throw new BusinessException("DUPLICATE", "A lead with this email already exists");
         });
 }
         if (request.getPhone() != null) {
@@ -324,7 +333,7 @@ public class LeadService {
             id
         )
         .ifPresent(existing -> {
-            throw new RuntimeException("Phone number already exists");
+            throw new BusinessException("DUPLICATE", "A lead with this phone number already exists");
         });
 }
 
@@ -339,6 +348,11 @@ public class LeadService {
         UUID oldSourceId = lead.getSource() != null ? lead.getSource().getId() : null;
         UUID oldStatusIdSnap = lead.getStatus() != null ? lead.getStatus().getId() : null;
         UUID oldOwnerSnap = lead.getOwnerId();
+
+        if (request.getOwnerUserId() != null
+                && !request.getOwnerUserId().equals(oldOwnerSnap)) {
+            recordScopeGuard.requireScope(tenantId, userId, "lead", "assign");
+        }
 
         // Store old values for activity logging
         Map<String, Object> oldValues = new HashMap<>();
@@ -407,6 +421,30 @@ public class LeadService {
         }
 
         return leadMapper.toResponse(updatedLead);
+    }
+
+    private static void normalizeLeadRequest(LeadCreateRequest request) {
+        request.setFirstName(trimToNull(request.getFirstName()));
+        request.setLastName(trimToNull(request.getLastName()));
+        request.setEmail(trimToNull(request.getEmail()));
+        request.setPhone(trimToNull(request.getPhone()));
+        request.setCompany(trimToNull(request.getCompany()));
+    }
+
+    private static void normalizeLeadRequest(LeadUpdateRequest request) {
+        request.setFirstName(trimToNull(request.getFirstName()));
+        request.setLastName(trimToNull(request.getLastName()));
+        request.setEmail(trimToNull(request.getEmail()));
+        request.setPhone(trimToNull(request.getPhone()));
+        request.setCompany(trimToNull(request.getCompany()));
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**

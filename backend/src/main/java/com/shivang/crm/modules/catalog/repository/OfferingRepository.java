@@ -21,6 +21,13 @@ public interface OfferingRepository extends JpaRepository<Offering, UUID>, JpaSp
 
     boolean existsByTenantIdAndCodeIgnoreCaseAndIdNotAndDeletedFalse(UUID tenantId, String code, UUID id);
 
+    boolean existsByTenantIdAndNameIgnoreCaseAndDeletedFalse(UUID tenantId, String name);
+
+    boolean existsByTenantIdAndNameIgnoreCaseAndIdNotAndDeletedFalse(
+            UUID tenantId,
+            String name,
+            UUID id);
+
     @Override
     Page<Offering> findAll(Specification<Offering> spec, Pageable pageable);
 }

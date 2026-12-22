@@ -58,6 +58,15 @@ public class UserManagementController {
         return ResponseEntity.ok(ApiResponse.success(userManagementService.getManagers()));
     }
 
+    @GetMapping("/team")
+    @PreAuthorize("@rbac.has(authentication, 'lead', 'assign')")
+    public ResponseEntity<ApiResponse<List<UserResponse>>> getTeamUsers(
+            Authentication authentication) {
+        UUID currentUserId = UUID.fromString((String) authentication.getPrincipal());
+        return ResponseEntity.ok(ApiResponse.success(
+                userManagementService.getTeamUsers(currentUserId)));
+    }
+
     @GetMapping("/{userId}")
     @PreAuthorize("@rbac.has(authentication, 'admin', 'user_manage') or @rbac.has(authentication, 'user', 'read')")
     public ResponseEntity<ApiResponse<UserResponse>> getUser(@PathVariable UUID userId) {

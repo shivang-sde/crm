@@ -142,8 +142,8 @@ export function LeadStatusesAdmin() {
                     />
                   </TableCell>
                   <TableCell>{status.displayOrder ?? 0}</TableCell>
-                  <TableCell>{status.isDefault ? "Yes" : "—"}</TableCell>
-                  <TableCell>{status.isClosed ? "Yes" : "—"}</TableCell>
+                  <TableCell>{status.isDefault ? "Yes" : "No"}</TableCell>
+                  <TableCell>{status.isClosed ? "Yes" : "No"}</TableCell>
                   <TableCell>
                     <div className="flex gap-1">
                       <Button variant="ghost" size="icon" onClick={() => openEdit(status)}>

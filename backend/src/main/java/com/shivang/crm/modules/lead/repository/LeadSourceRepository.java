@@ -17,6 +17,9 @@ public interface LeadSourceRepository extends JpaRepository<LeadSource, UUID> {
     @Query("SELECT ls FROM LeadSource ls WHERE ls.tenantId = :tenantId AND ls.isActive = true ORDER BY ls.name ASC")
     List<LeadSource> findActiveSourcesByTenant(@Param("tenantId") UUID tenantId);
 
+    @Query("SELECT ls FROM LeadSource ls WHERE ls.tenantId = :tenantId ORDER BY ls.name ASC")
+    List<LeadSource> findByTenantIdOrderByName(@Param("tenantId") UUID tenantId);
+
     @Query("SELECT ls FROM LeadSource ls WHERE ls.tenantId = :tenantId AND ls.name = :name")
     Optional<LeadSource> findByTenantIdAndName(@Param("tenantId") UUID tenantId, @Param("name") String name);
     Optional<LeadSource> findByIdAndTenantId(UUID id, UUID tenantId);

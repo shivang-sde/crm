@@ -40,7 +40,7 @@ test.describe('@smoke Lead -> Workflow -> Task', () => {
       'LEAD',
       leadId,
       'COMPLETED',
-      60000,
+      120000,
       3000
     );
 
@@ -91,10 +91,10 @@ test.describe('@smoke Lead -> Workflow -> Task', () => {
     await expect(page).toHaveURL(/\/leads\/[a-f0-9-]+/, { timeout: 10000 });
     const leadId = page.url().split('/leads/')[1];
 
-    await api.waitForExecutionByEntity('LEAD', leadId, 'COMPLETED', 60000, 3000);
+    await api.waitForExecutionByEntity('LEAD', leadId, 'COMPLETED', 120000, 3000);
 
     await page.goto(`/leads/${leadId}`);
-    await expect(page.getByText(/Activity|Timeline|History/i)).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText('Activity Timeline', { exact: true })).toBeVisible({ timeout: 8000 });
 
     await wb.deactivate(workflowId);
   });

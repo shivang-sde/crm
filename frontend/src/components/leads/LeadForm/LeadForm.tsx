@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,10 +19,13 @@ import { FieldGroup, Field, FieldLabel, FieldError } from "@/components/ui/field
 import {
   useCreateLead,
   useLeadCustomFields,
+  useLeadNotes,
   useLeadSources,
   useLeadStatuses,
   useUpdateLead,
 } from "@/lib/hooks/leads";
+import { usePermissions } from "@/lib/hooks/usePermissions";
+import { useAuthStore } from "@/lib/store/authStore";
 import { userApi } from "@/lib/api/users";
 import { useQuery } from "@tanstack/react-query";
 import { LeadResponse } from "@/types/leads";
@@ -41,11 +44,22 @@ export function LeadForm({ initialData, onSuccess }: LeadFormProps) {
   const { data: statuses, isLoading: statusesLoading } = useLeadStatuses();
   const { data: sources } = useLeadSources();
   const { data: customFields } = useLeadCustomFields();
+  const { data: notesData } = useLeadNotes(initialData?.id);
+  const { hasPermission } = usePermissions();
+  const canAssignLeads = hasPermission("lead", "assign");
+  const userRole = useAuthStore((state) => state.userRole);
   const { data: usersData } = useQuery({
-    queryKey: ["users", "lead-form"],
-    queryFn: () => userApi.getUsers({ page: 0, isActive: true }),
+    queryKey: ["users", "lead-form", userRole],
+    queryFn: async () => {
+      if (userRole === "MANAGER") {
+        const teamUsers = await userApi.getTeamUsers();
+        return { content: teamUsers };
+      }
+      return userApi.getUsers({ page: 0, isActive: true });
+    },
   });
 
+  const [statusReady, setStatusReady] = useState(false);
   const createMutation = useCreateLead();
   const updateMutation = useUpdateLead();
 
@@ -85,10 +99,20 @@ export function LeadForm({ initialData, onSuccess }: LeadFormProps) {
       const defaultStatus =
         statuses.find((s) => s.isDefault) || statuses[0];
       if (defaultStatus && !form.getValues("statusId")) {
-        form.setValue("statusId", defaultStatus.id);
+        form.setValue("statusId", defaultStatus.id, { shouldValidate: true });
+      }
+      if (defaultStatus) {
+        setStatusReady(true);
       }
     }
   }, [initialData, statuses, form]);
+
+  useEffect(() => {
+    if (initialData && notesData) {
+      const savedNotes = notesData.data.map((note) => note.note).join("\n");
+      form.setValue("notes", savedNotes || initialData.notes || "");
+    }
+  }, [initialData, notesData, form]);
 
   const customData = form.watch("customData") || {};
   const isPending = createMutation.isPending || updateMutation.isPending;
@@ -133,30 +157,30 @@ export function LeadForm({ initialData, onSuccess }: LeadFormProps) {
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
       <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field>
-          <FieldLabel>First Name *</FieldLabel>
-          <Input placeholder="John" {...form.register("firstName")} />
+          <FieldLabel htmlFor="firstName">First Name *</FieldLabel>
+          <Input id="firstName" placeholder="John" {...form.register("firstName")} />
           {errors.firstName && <FieldError>{errors.firstName.message}</FieldError>}
         </Field>
 
         <Field>
-          <FieldLabel>Last Name</FieldLabel>
-          <Input placeholder="Doe" {...form.register("lastName")} />
+          <FieldLabel htmlFor="lastName">Last Name</FieldLabel>
+          <Input id="lastName" placeholder="Doe" {...form.register("lastName")} />
         </Field>
 
         <Field>
-          <FieldLabel>Email</FieldLabel>
-          <Input type="email" placeholder="john@example.com" {...form.register("email")} />
+          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <Input id="email" type="email" placeholder="john@example.com" {...form.register("email")} />
           {errors.email && <FieldError>{errors.email.message}</FieldError>}
         </Field>
 
         <Field>
-          <FieldLabel>Phone</FieldLabel>
-          <Input type="tel" placeholder="+91-9876543210" {...form.register("phone")} />
+          <FieldLabel htmlFor="phone">Phone</FieldLabel>
+          <Input id="phone" type="tel" placeholder="+91-9876543210" {...form.register("phone")} />
         </Field>
 
         <Field>
-          <FieldLabel>Company</FieldLabel>
-          <Input placeholder="ABC Corporation" {...form.register("company")} />
+          <FieldLabel htmlFor="company">Company</FieldLabel>
+          <Input id="company" placeholder="ABC Corporation" {...form.register("company")} />
         </Field>
 
         <Field>
@@ -170,8 +194,8 @@ export function LeadForm({ initialData, onSuccess }: LeadFormProps) {
             control={form.control}
             name="statusId"
             render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger>
+              <Select value={field.value} onValueChange={(v) => { if (v) field.onChange(v); }}>
+                <SelectTrigger id="statusId" aria-label="Status">
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -213,31 +237,33 @@ export function LeadForm({ initialData, onSuccess }: LeadFormProps) {
           />
         </Field>
 
-        <Field>
-          <FieldLabel>Owner</FieldLabel>
-          <Controller
-            control={form.control}
-            name="ownerUserId"
-            render={({ field }) => (
-              <Select
-                value={field.value || "none"}
-                onValueChange={(v) => field.onChange(v === "none" ? "" : v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Assign owner" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Unassigned</SelectItem>
-                  {usersData?.content.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
-                      {user.firstName} {user.lastName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-        </Field>
+        {canAssignLeads && (
+          <Field>
+            <FieldLabel>Owner</FieldLabel>
+            <Controller
+              control={form.control}
+              name="ownerUserId"
+              render={({ field }) => (
+                <Select
+                  value={field.value || "none"}
+                  onValueChange={(v) => field.onChange(v === "none" ? "" : v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Assign owner" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Unassigned</SelectItem>
+                    {usersData?.content.map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        {user.firstName} {user.lastName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </Field>
+        )}
       </FieldGroup>
 
       <Field>
@@ -259,7 +285,7 @@ export function LeadForm({ initialData, onSuccess }: LeadFormProps) {
       )}
 
       <div className="flex gap-4">
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" disabled={isPending || !statusReady}>
           {isPending ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (

@@ -19,8 +19,8 @@ import { roleApi } from "@/lib/api/roles";
 import { FieldGroup, Field, FieldLabel, FieldError, FieldDescription } from "@/components/ui/field";
 
 const userSchema = z.object({
-  firstName: z.string().min(1, 'First name is required'),
-  lastName: z.string().min(1, 'Last name is required'),
+  firstName: z.string().trim().min(1, 'First name is required'),
+  lastName: z.string().trim().min(1, 'Last name is required'),
   email: z.string().email('Invalid email address'),
   roleId: z.string().min(1, 'Role is required'),
   managerId: z.string().optional(),
@@ -83,6 +83,7 @@ function CreateUserForm() {
     onSuccess: () => {
       toast.success("User created successfully");
       queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.invalidateQueries({ queryKey: ["managers"] });
       router.push("/users");
     },
     onError: (error: any) => {
@@ -109,7 +110,11 @@ function CreateUserForm() {
       </div>
 
       <div className="bg-white p-6 rounded-lg border shadow-sm">
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          autoComplete="off"
+          className="space-y-6"
+        >
           <FieldGroup>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Field data-invalid={!!errors.firstName}>
@@ -140,6 +145,7 @@ function CreateUserForm() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="off"
                 placeholder="john.doe@example.com"
                 aria-invalid={!!errors.email}
                 {...form.register("email")}
@@ -152,6 +158,7 @@ function CreateUserForm() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="new-password"
                 placeholder="Min 8 characters"
                 aria-invalid={!!errors.password}
                 {...form.register("password")}
@@ -174,7 +181,11 @@ function CreateUserForm() {
                       {rolesLoading ? (
                         <SelectItem value="loading" disabled>Loading roles...</SelectItem>
                       ) : (
-                        roles?.map((role) => (
+                        roles
+                          ?.filter((role) =>
+                            !["SUPERADMIN", "ADMIN"].includes(role.name?.toUpperCase() || "")
+                          )
+                          .map((role) => (
                           <SelectItem key={role.id} value={role.id}>
                             {role.name}
                           </SelectItem>

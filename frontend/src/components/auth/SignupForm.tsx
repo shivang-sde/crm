@@ -57,7 +57,7 @@ export function SignupForm() {
         return;
       }
 
-      setAuth(data.user, data.accessToken, data.user.role || 'EMPLOYEE', data.tenant);
+      setAuth(data.user, data.accessToken, data.user.roleName || data.user.role || 'EMPLOYEE', data.tenant);
       toast.success("Account created successfully!");
       // Entry resolver performs the permission-driven default redirect.
       router.replace("/dashboard");

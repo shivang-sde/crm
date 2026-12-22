@@ -1,6 +1,7 @@
 package com.shivang.crm.modules.catalog.repository;
 
 import java.util.UUID;
+import java.util.List;
 
 import org.springframework.data.jpa.domain.Specification;
 
@@ -64,9 +65,28 @@ public final class OfferingSpecifications {
         return (root, query, cb) -> cb.equal(root.get("ownerId"), ownerUserId);
     }
 
+    public static Specification<Offering> visibleToUser(
+            String scope,
+            UUID userId,
+            List<UUID> teamUserIds) {
+        return (root, query, cb) -> switch (scope) {
+            case "ALL" -> cb.conjunction();
+            case "TEAM" -> cb.or(
+                    root.get("ownerId").in(teamUserIds),
+                    cb.equal(root.get("ownerId"), userId),
+                    cb.equal(root.get("createdBy"), userId));
+            case "OWN" -> cb.or(
+                    cb.equal(root.get("ownerId"), userId),
+                    cb.equal(root.get("createdBy"), userId));
+            default -> cb.disjunction();
+        };
+    }
+
     public static Specification<Offering> buildSpecification(UUID tenantId, String search, OfferingType offeringType,
-            BillingType billingType, Boolean active, UUID ownerUserId) {
+            BillingType billingType, Boolean active, UUID ownerUserId,
+            String accessScope, UUID currentUserId, List<UUID> teamUserIds) {
         Specification<Offering> spec = Specification.where(byTenantId(tenantId)).and(notDeleted());
+        spec = spec.and(visibleToUser(accessScope, currentUserId, teamUserIds));
         Specification<Offering> searchSpec = search(search);
         Specification<Offering> typeSpec = byOfferingType(offeringType);
         Specification<Offering> billingSpec = byBillingType(billingType);

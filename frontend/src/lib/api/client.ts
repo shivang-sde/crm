@@ -59,7 +59,7 @@ api.interceptors.response.use(
         useAuthStore.getState().setAuth(
           authPayload.user,
           authPayload.accessToken,
-          authPayload.user.role ?? "EMPLOYEE",
+          authPayload.user.roleName ?? authPayload.user.role ?? "EMPLOYEE",
           authPayload.tenant
         );
 

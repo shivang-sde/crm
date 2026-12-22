@@ -17,6 +17,7 @@ interface SettingsNavItemConfig {
   label: string;
   description: string;
   permission?: { module: string; action: string };
+  roles?: string[];
 }
 
 const MY_SETTINGS_ITEMS: SettingsNavItemConfig[] = [
@@ -36,7 +37,7 @@ const WORKSPACE_ITEMS: SettingsNavItemConfig[] = [
 
 const INTEGRATIONS_ITEMS: SettingsNavItemConfig[] = [
   { href: "/settings/integrations/connect", label: "Sellpark Connect", description: "Open Connect and review which integration capabilities are configured." },
-  { href: "/settings/integrations/commercial-integration", label: "Commercial Integration", description: "Connect quotation/invoice platform via API key." },
+  { href: "/settings/integrations/commercial-integration", label: "Commercial Integration", description: "Connect quotation/invoice platform via API key.", roles: ["ADMIN", "PLATFORM_ADMIN", "SUPER_ADMIN"] },
   { href: "/settings/integrations/feedback-requests", label: "Feedback Requests", description: "Ticket feedback links and trusted feedback API documentation." },
 ];
 
@@ -115,16 +116,18 @@ export function SettingsSidebar({ pathname, variant = "desktop" }: SettingsSideb
       );
     });
 
-  const integrationsItems = INTEGRATIONS_ITEMS.map((item) => (
-    <SettingsNavItem
-      key={item.href}
-      href={item.href}
-      label={item.label}
-      description={item.description}
-      icon={Key}
-      isActive={isActive(item.href)}
-    />
-  ));
+  const integrationsItems = INTEGRATIONS_ITEMS
+    .filter((item) => !item.roles || (UserRole !== null && item.roles.includes(UserRole)))
+    .map((item) => (
+      <SettingsNavItem
+        key={item.href}
+        href={item.href}
+        label={item.label}
+        description={item.description}
+        icon={Key}
+        isActive={isActive(item.href)}
+      />
+    ));
 
   const hasWorkspaceItems = workspaceItems.length > 0;
   const hasAdminItems = adminItems.length > 0;

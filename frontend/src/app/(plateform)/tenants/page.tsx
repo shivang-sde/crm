@@ -2,8 +2,9 @@
 "use client";
 
 import React from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Plus, Building2, User, Calendar, BadgeCheck, Pencil } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Building2, User, Calendar, BadgeCheck, Pencil, Power, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { ProtectedRoute } from "@/components/shared/ProtectedRoute";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { tenantApi } from "@/lib/api/tenants";
 import { useAuthStore } from "@/lib/store/authStore";
 import { format } from "date-fns";
@@ -24,17 +35,43 @@ import { TenantProvisionModal } from "./_components/tenant-provision-modal";
 import { TenantResponse } from "@/types/tenant";
 
 function TenantsList() {
+  const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const [selectedTenant, setSelectedTenant] =
   React.useState<TenantResponse | undefined>();
 
 const [modalMode, setModalMode] =
   React.useState<"create" | "edit">("create");
+const [tenantToDelete, setTenantToDelete] = React.useState<TenantResponse | null>(null);
   const userRole = useAuthStore((state) => state.userRole);
   
   const { data: tenants, isLoading, refetch } = useQuery({
     queryKey: ["tenants"],
     queryFn: () => tenantApi.getAllTenants(),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ tenantId, active }: { tenantId: string; active: boolean }) =>
+      active
+        ? tenantApi.activateTenant(tenantId)
+        : tenantApi.deactivateTenant(tenantId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tenants"] });
+      toast.success("Tenant status updated");
+    },
+    onError: (error: any) =>
+      toast.error(error?.response?.data?.error?.message || "Failed to update tenant status"),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (tenantId: string) => tenantApi.deleteTenant(tenantId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tenants"] });
+      setTenantToDelete(null);
+      toast.success("Tenant deleted successfully");
+    },
+    onError: (error: any) =>
+      toast.error(error?.response?.data?.error?.message || "Failed to delete tenant"),
   });
 
   console.log("Tenats", tenants);
@@ -151,19 +188,48 @@ const [modalMode, setModalMode] =
                       </div>
                     </TableCell>
                     <TableCell>
-  <Button
-    size="sm"
-    variant="ghost"
-    onClick={(e) => {
-      e.stopPropagation();
-      setSelectedTenant(tenant);
-      setModalMode("edit");
-      setIsModalOpen(true);
-    }}
-  >
-    <Pencil className="h-4 w-4" />
-  </Button>
-</TableCell>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedTenant(tenant);
+                            setModalMode("edit");
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={statusMutation.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            statusMutation.mutate({
+                              tenantId: tenant.id,
+                              active: !tenant.isActive,
+                            });
+                          }}
+                        >
+                          <Power className="mr-1 h-4 w-4" />
+                          {tenant.isActive ? "Deactivate" : "Activate"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          aria-label="Delete tenant"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setTenantToDelete(tenant);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -193,6 +259,26 @@ const [modalMode, setModalMode] =
   onOpenChange={setIsModalOpen}
   onSuccess={() => refetch()}
       />
+
+      <AlertDialog open={!!tenantToDelete} onOpenChange={(open) => !open && setTenantToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete tenant?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes {tenantToDelete?.name} from the reseller tenant list.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={() => tenantToDelete && deleteMutation.mutate(tenantToDelete.id)}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

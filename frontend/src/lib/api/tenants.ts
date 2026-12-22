@@ -34,4 +34,20 @@ export const tenantApi = {
     const response = await api.put<ApiResponse<TenantResponse>>(`/tenants/${tenantId}`, data);
     return unwrapResponse(response);
   },
+  activateTenant: async (tenantId: string) => {
+    const response = await api.post<ApiResponse<TenantResponse>>(
+      `/tenants/${tenantId}/activate`
+    );
+    return unwrapResponse(response);
+  },
+  deactivateTenant: async (tenantId: string) => {
+    const response = await api.post<ApiResponse<TenantResponse>>(
+      `/tenants/${tenantId}/deactivate`
+    );
+    return unwrapResponse(response);
+  },
+  deleteTenant: async (tenantId: string) => {
+    const response = await api.delete<ApiResponse<string>>(`/tenants/${tenantId}`);
+    return unwrapResponse(response);
+  },
 };

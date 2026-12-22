@@ -76,6 +76,7 @@ public class DefaultRoleConfig {
             "task",
             "call",
             "meeting",
+            "report",
             "entitlement",
             "ticket",
             "feedback"

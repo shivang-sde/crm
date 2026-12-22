@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -26,8 +26,8 @@ import { User } from "@/types/rbac";
 
 // Create schema (includes email and password)
 const createUserSchema = z.object({
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
+  firstName: z.string().trim().min(1, "First name is required"),
+  lastName: z.string().trim().min(1, "Last name is required"),
   email: z.string().email("Invalid email address"),
   roleId: z.string().min(1, "Role is required"),
   managerId: z.string().optional(),
@@ -37,8 +37,8 @@ const createUserSchema = z.object({
 
 // Edit schema (no email or password)
 const editUserSchema = z.object({
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
+  firstName: z.string().trim().min(1, "First name is required"),
+  lastName: z.string().trim().min(1, "Last name is required"),
   roleId: z.string().min(1, "Role is required"),
   managerId: z.string().optional(),
   isActive: z.boolean().default(true),
@@ -66,6 +66,7 @@ export function UserFormModal({
 }: UserFormModalProps) {
   const queryClient = useQueryClient();
   const isEditMode = mode === "edit";
+  const [selectedRoleId, setSelectedRoleId] = useState("");
 
   // Fetch user data when in edit mode
   const { data: user, isLoading: userLoading } = useQuery({
@@ -114,17 +115,33 @@ export function UserFormModal({
   // Reset form when user data loads
   useEffect(() => {
     if (user && isEditMode) {
+      const savedRoleId =
+        user.roleId ||
+        roles?.find((role) => role.name === user.roleName)?.id ||
+        "";
       form.reset({
         firstName: user.firstName,
         lastName: user.lastName,
-        roleId: user.roleId || "",
+        roleId: savedRoleId,
         managerId: user.managerId || "",
         isActive: user.isActive,
       } as any);
+      if (savedRoleId) {
+        form.setValue("roleId", savedRoleId, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+      }
+      setSelectedRoleId(savedRoleId);
     }
-  }, [user, form, isEditMode]);
+  }, [user, roles, form, isEditMode]);
 
-  const selectedRoleId = form.watch("roleId");
+  useEffect(() => {
+    if (!isEditMode && !isOpen) {
+      setSelectedRoleId("");
+    }
+  }, [isEditMode, isOpen]);
+
   const selectedRole = roles?.find((role) => role.id === selectedRoleId);
   const showManagerField =
     selectedRole &&
@@ -147,6 +164,7 @@ export function UserFormModal({
     onSuccess: () => {
       toast.success("User created successfully");
       queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.invalidateQueries({ queryKey: ["managers"] });
       form.reset();
       onClose();
       onSuccess?.();
@@ -214,7 +232,11 @@ export function UserFormModal({
             <Loader2 className="h-8 w-8 animate-spin text-gray-500" />
           </div>
         ) : (
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            autoComplete="off"
+            className="space-y-6"
+          >
             <FieldGroup>
               {/* Email field - only visible in create mode and read-only in edit mode */}
               {!isEditMode && (
@@ -223,6 +245,7 @@ export function UserFormModal({
                   <Input
                     id="email"
                     type="email"
+                    autoComplete="off"
                     placeholder="john.doe@example.com"
                     aria-invalid={!!errors.email}
                     {...form.register("email")}
@@ -280,6 +303,7 @@ export function UserFormModal({
                   <Input
                     id="password"
                     type="password"
+                    autoComplete="new-password"
                     placeholder="Min 8 characters"
                     aria-invalid={!!errors.password}
                     {...form.register("password")}
@@ -292,15 +316,29 @@ export function UserFormModal({
               <Controller
                 control={form.control}
                 name="roleId"
-                render={({ field }) => (
+                render={({ field }) => {
+                  const selectedRoleFromField = roles?.find(
+                    (role) => role.id === field.value
+                  );
+                  return (
                   <Field data-invalid={!!errors.roleId}>
                     <FieldLabel htmlFor="roleId">Role</FieldLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select
+                      onValueChange={(value) => {
+                        field.onChange(value);
+                        setSelectedRoleId(value);
+                      }}
+                      value={field.value}
+                    >
                       <SelectTrigger
                         id="roleId"
                         aria-invalid={!!errors.roleId}
                       >
-                        <SelectValue placeholder="Select a role" />
+                        <span data-slot="select-value">
+                          {selectedRoleFromField?.name ||
+                            user?.roleName ||
+                            "Select a role"}
+                        </span>
                       </SelectTrigger>
                       <SelectContent>
                         {rolesLoading ? (
@@ -309,7 +347,9 @@ export function UserFormModal({
                           </SelectItem>
                         ) : (
                           roles
-  ?.filter((role) => role.name?.toLowerCase() !== "superadmin")
+  ?.filter((role) =>
+    !["SUPERADMIN", "ADMIN"].includes(role.name?.toUpperCase() || "")
+  )
   .map((role) => (
     <SelectItem key={role.id} value={role.id}>
       {role.name}
@@ -320,7 +360,8 @@ export function UserFormModal({
                     </Select>
                     <FieldError>{errors.roleId?.message}</FieldError>
                   </Field>
-                )}
+                  );
+                }}
               />
 
               {/* Manager field - conditional */}
