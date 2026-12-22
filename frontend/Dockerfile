@@ -33,6 +33,10 @@ ARG NEXT_PUBLIC_API_URL=/api/v1
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ARG NEXT_PUBLIC_CONNECT_URL=https://meet.sellspark.in
 ENV NEXT_PUBLIC_CONNECT_URL=${NEXT_PUBLIC_CONNECT_URL}
+# Next.js rewrites run server-side. Inside Docker the backend is reachable by
+# service name, not localhost. This value is baked into the standalone build.
+ARG BACKEND_PROXY_URL=http://backend:8080
+ENV BACKEND_PROXY_URL=${BACKEND_PROXY_URL}
 
 ENV NEXT_TELEMETRY_DISABLED=1
 

@@ -110,6 +110,18 @@ export function useLeadIngestionDocumentation(configId?: string) {
   });
 }
 
+export function useAutoMapLeadIngestionMappings(configId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { eventId?: string; sourceFields?: import("@/types/acquisition").LeadIngestionSourceField[] }) =>
+      acquisitionApi.autoMapMappings(configId, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: acquisitionKeys.mappings(configId) });
+      qc.invalidateQueries({ queryKey: acquisitionKeys.documentation(configId) });
+    },
+  });
+}
+
 export function useCreateLeadIngestionMapping(configId: string) {
   const qc = useQueryClient();
 

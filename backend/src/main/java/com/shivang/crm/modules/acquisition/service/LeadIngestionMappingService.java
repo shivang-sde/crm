@@ -278,6 +278,8 @@ public class LeadIngestionMappingService {
             customFields.put(mapping.getTargetField(), value);
         }
 
+        captureUnmappedCustomFields(tenantId, payloadNode, mappings, customFields);
+
         return MappedLeadData.builder()
             .standardFields(standardFields)
             .systemFields(systemFields)
@@ -343,12 +345,54 @@ public class LeadIngestionMappingService {
             customFields.put(mapping.getTargetField(), value);
         }
 
+        captureUnmappedCustomFields(tenantId, payloadNode, mappings, customFields);
+
         return MappedLeadData.builder()
             .standardFields(standardFields)
             .systemFields(systemFields)
             .customFields(customFields)
             .errors(errors)
             .build();
+    }
+
+    /**
+     * Captures top-level payload keys that directly match active tenant custom-field keys
+     * when no explicit mapping owns that custom field. Explicit mappings keep precedence.
+     */
+    private void captureUnmappedCustomFields(
+            UUID tenantId,
+            JsonNode payloadNode,
+            List<LeadIngestionFieldMapping> mappings,
+            Map<String, Object> customFields) {
+        if (payloadNode == null || !payloadNode.isObject()) {
+            return;
+        }
+        List<String> mappedCustomFields = mappings.stream()
+            .filter(mapping -> mapping.getTargetType() == LeadIngestionTargetType.CUSTOM_FIELD)
+            .map(LeadIngestionFieldMapping::getTargetField)
+            .toList();
+        List<LeadIngestionTargetField> targetFields = leadIngestionTargetFieldService.listTargetFields(tenantId);
+        if (targetFields == null) {
+            return;
+        }
+        for (LeadIngestionTargetField target : targetFields) {
+            if (target.getTargetType() != LeadIngestionTargetType.CUSTOM_FIELD) {
+                continue;
+            }
+            String key = target.getFieldKey();
+            if (key == null || key.isBlank() || customFields.containsKey(key) || mappedCustomFields.contains(key)) {
+                continue;
+            }
+            JsonNode node = payloadNode.get(key);
+            if (node == null || node.isNull()) {
+                continue;
+            }
+            Object value = objectMapper.convertValue(node, Object.class);
+            if (value instanceof String str && str.isBlank()) {
+                continue;
+            }
+            customFields.put(key, value);
+        }
     }
 
     @Transactional(readOnly = true)

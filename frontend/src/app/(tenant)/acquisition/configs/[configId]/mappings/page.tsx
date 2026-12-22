@@ -46,6 +46,7 @@ import {
   useLeadIngestionTargetFields,
   useUpdateLeadIngestionMapping,
   useLeadIngestionEvents,
+  useAutoMapLeadIngestionMappings,
 } from "@/lib/hooks/acquisition";
 import { RecordCombobox } from "@/components/common/RecordCombobox";
 import { useLeads } from "@/lib/hooks/leads";
@@ -122,6 +123,7 @@ export default function AcquisitionMappingsPage() {
   const recentEventsQuery = useLeadIngestionEvents(configId, { page: 0, size: 5 });
 
   const createMapping = useCreateLeadIngestionMapping(configId);
+  const autoMapMappings = useAutoMapLeadIngestionMappings(configId);
   const updateMapping = useUpdateLeadIngestionMapping(configId, editing?.id ?? "");
   const deleteMapping = useDeleteLeadIngestionMapping(configId);
 
@@ -305,14 +307,32 @@ export default function AcquisitionMappingsPage() {
         </div>
 
         {canEditAcquisition && (
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setOpen(true);
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" /> Add Mapping
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={async () => {
+                try {
+                  const res = await autoMapMappings.mutateAsync({ sourceFields });
+                  toast.success(
+                    `Auto-mapped ${res.createdCount ?? 0} fields (${res.preservedCount ?? 0} preserved)`
+                  );
+                } catch (e: any) {
+                  toast.error(e?.response?.data?.error?.message ?? "Auto-map failed");
+                }
+              }}
+              disabled={autoMapMappings.isPending || sourceFields.length === 0}
+            >
+              Auto-map fields
+            </Button>
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setOpen(true);
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" /> Add Mapping
+            </Button>
+          </div>
         )}
       </div>
 

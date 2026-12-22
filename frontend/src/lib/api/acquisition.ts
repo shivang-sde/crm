@@ -7,6 +7,7 @@ import {
   LeadIngestionConfigUpdateRequest,
   LeadIngestionFieldMappingRequest,
   LeadIngestionFieldMappingResponse,
+  LeadIngestionAutoMappingResponse,
   LeadIngestionSourceField,
   LeadIngestionTargetField,
   LeadIngestionEventDetailResponse,
@@ -85,6 +86,14 @@ export const acquisitionApi = {
 
   deleteMapping: async (configId: string, mappingId: string): Promise<void> => {
     await api.delete(`/acquisition/configs/${configId}/mappings/${mappingId}`);
+  },
+
+  autoMapMappings: async (configId: string, data: { eventId?: string; sourceFields?: LeadIngestionSourceField[] }) => {
+    const response = await api.post<ApiResponse<LeadIngestionAutoMappingResponse>>(
+      `/acquisition/configs/${configId}/mappings/auto-map`,
+      data
+    );
+    return unwrapResponse(response);
   },
 
   getSourceFields: async (configId: string, eventId: string) => {

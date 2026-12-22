@@ -317,6 +317,36 @@ export interface IntegrationDocumentationError {
   cause?: string | null;
 }
 
+export type LeadIngestionAutoMappingStatus =
+  | "AUTOMATICALLY_MAPPED"
+  | "MANUALLY_MAPPED"
+  | "UNMATCHED"
+  | "AMBIGUOUS"
+  | "TYPE_INCOMPATIBLE";
+
+export interface LeadIngestionAutoMappingSuggestion {
+  sourcePath: string;
+  sourceType?: string | null;
+  targetType?: LeadIngestionTargetType | null;
+  targetField?: string | null;
+  targetLabel?: string | null;
+  targetDataType?: string | null;
+  status: LeadIngestionAutoMappingStatus;
+  reason?: string | null;
+  compatibility?: string | null;
+  mappingId?: string | null;
+  autoApplied?: boolean | null;
+}
+
+export interface LeadIngestionAutoMappingResponse {
+  configId: string;
+  suggestions: LeadIngestionAutoMappingSuggestion[];
+  createdCount?: number | null;
+  preservedCount?: number | null;
+  requiredMissing?: string[] | null;
+  activationErrors?: string[] | null;
+}
+
 export interface IntegrationDocumentationResponse {
   configId: string;
   integrationName: string;

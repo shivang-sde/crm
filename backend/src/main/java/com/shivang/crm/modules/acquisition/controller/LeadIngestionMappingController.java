@@ -16,11 +16,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shivang.crm.modules.acquisition.dto.LeadIngestionFieldMappingRequest;
 import com.shivang.crm.modules.acquisition.dto.LeadIngestionFieldMappingResponse;
+import com.shivang.crm.modules.acquisition.dto.LeadIngestionAutoMappingRequest;
+import com.shivang.crm.modules.acquisition.dto.LeadIngestionAutoMappingResponse;
 import com.shivang.crm.modules.acquisition.dto.LeadIngestionSourceField;
 import com.shivang.crm.modules.acquisition.dto.LeadIngestionTargetField;
 import com.shivang.crm.modules.acquisition.dto.MappedLeadData;
 import com.shivang.crm.modules.acquisition.dto.ValidatedLeadIngestionData;
 import com.shivang.crm.modules.acquisition.event.LeadIngestionEvent;
+import com.shivang.crm.modules.acquisition.service.LeadIngestionAutoMappingService;
 import com.shivang.crm.modules.acquisition.service.LeadIngestionFieldDiscoveryService;
 import com.shivang.crm.modules.acquisition.service.LeadIngestionMappingService;
 import com.shivang.crm.modules.acquisition.service.LeadIngestionTargetFieldService;
@@ -41,6 +44,7 @@ import lombok.RequiredArgsConstructor;
 public class LeadIngestionMappingController {
 
     private final LeadIngestionMappingService leadIngestionMappingService;
+    private final LeadIngestionAutoMappingService leadIngestionAutoMappingService;
     private final LeadIngestionFieldDiscoveryService leadIngestionFieldDiscoveryService;
     private final LeadIngestionTargetFieldService leadIngestionTargetFieldService;
     private final LeadIngestionValidationService leadIngestionValidationService;
@@ -99,6 +103,26 @@ public class LeadIngestionMappingController {
 
         UUID tenantId = requireTenantId();
         LeadIngestionFieldMappingResponse response = leadIngestionMappingService.updateMapping(tenantId, configId, mappingId, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/mappings/auto-map")
+    @Operation(summary = "Automatically map source fields", description = "Generate and persist safe automatic mappings for provided source fields or a discovered event")
+    public ResponseEntity<ApiResponse<LeadIngestionAutoMappingResponse>> autoMap(
+            @Parameter(description = "Ingestion config UUID") @PathVariable UUID configId,
+            @RequestBody(required = false) LeadIngestionAutoMappingRequest request) {
+
+        UUID tenantId = requireTenantId();
+        List<LeadIngestionSourceField> sourceFields = request == null ? null : request.getSourceFields();
+        if ((sourceFields == null || sourceFields.isEmpty()) && request != null && request.getEventId() != null) {
+            LeadIngestionEvent event = leadIngestionMappingService.findEventForDiscovery(tenantId, configId, request.getEventId());
+            sourceFields = leadIngestionFieldDiscoveryService.discoverFields(event.getRawPayload());
+        }
+        if (sourceFields == null) {
+            sourceFields = List.of();
+        }
+        LeadIngestionAutoMappingResponse response =
+            leadIngestionAutoMappingService.autoMap(tenantId, configId, sourceFields);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
