@@ -89,8 +89,11 @@ public class SecurityConfig {
                                 "/api/v1/webhooks/connectors/**",
                                 "/api/v1/records/webhooks/**",
                                 "/actuator/**",
+                                "/swagger-ui",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
+                                "/v3/api-docs",
+                                "/v3/api-docs.yaml",
                                 "/v3/api-docs/**"
                         ).permitAll()
                         // All other endpoints require authentication

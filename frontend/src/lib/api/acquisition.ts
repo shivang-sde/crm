@@ -17,6 +17,7 @@ import {
   ValidatedLeadIngestionData,
   CsvImportPreviewResponse,
   CsvImportResponse,
+  IntegrationDocumentationResponse,
 } from "@/types/acquisition";
 
 export const acquisitionApi = {
@@ -172,6 +173,13 @@ export const acquisitionApi = {
   reprocessEvent: async (configId: string, eventId: string) => {
     const response = await api.post<ApiResponse<LeadIngestionEventDetailResponse>>(
       `/acquisition/configs/${configId}/events/${eventId}/reprocess`
+    );
+    return unwrapResponse(response);
+  },
+
+  getDocumentation: async (configId: string) => {
+    const response = await api.get<ApiResponse<IntegrationDocumentationResponse>>(
+      `/acquisition/configs/${configId}/documentation`
     );
     return unwrapResponse(response);
   },

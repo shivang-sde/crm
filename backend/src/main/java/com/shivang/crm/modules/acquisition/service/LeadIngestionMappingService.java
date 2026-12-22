@@ -17,6 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.shivang.crm.modules.acquisition.config.LeadIngestionConfig;
 import com.shivang.crm.modules.acquisition.dto.LeadIngestionFieldMappingRequest;
 import com.shivang.crm.modules.acquisition.dto.LeadIngestionFieldMappingResponse;
+import com.shivang.crm.modules.acquisition.dto.LeadIngestionTargetField;
 import com.shivang.crm.modules.acquisition.dto.MappedLeadData;
 import com.shivang.crm.modules.acquisition.event.LeadIngestionEvent;
 import com.shivang.crm.modules.acquisition.mapping.LeadIngestionFieldMapping;
@@ -46,6 +47,85 @@ public class LeadIngestionMappingService {
         ensureConfig(configId, tenantId);
     }
 
+    /**
+     * Validates the active mapping set before an ingestion source is activated.
+     * Returns user-facing validation messages; an empty list means the source may be activated.
+     */
+    @Transactional(readOnly = true)
+    public List<String> findActivationErrors(UUID tenantId, UUID configId) {
+        ensureConfig(configId, tenantId);
+        List<String> errors = new ArrayList<>();
+
+        List<LeadIngestionFieldMapping> activeMappings = leadIngestionFieldMappingRepository
+            .findByTenantIdAndIngestionConfigIdAndDeletedFalseOrderByDisplayOrderAscCreatedAtAsc(tenantId, configId)
+            .stream()
+            .filter(mapping -> Boolean.TRUE.equals(mapping.getActive()))
+            .toList();
+
+        if (activeMappings.isEmpty()) {
+            errors.add("At least one active field mapping is required");
+        }
+
+        Map<String, Integer> targetCounts = new LinkedHashMap<>();
+        for (LeadIngestionFieldMapping mapping : activeMappings) {
+            String key = mapping.getTargetType() + ":" + mapping.getTargetField();
+            targetCounts.merge(key, 1, Integer::sum);
+            if (mapping.getSourcePath() == null || mapping.getSourcePath().isBlank()) {
+                errors.add("Mapping for " + key + " has no source path");
+            }
+            LeadIngestionTargetField target = leadIngestionTargetFieldService
+                .findTargetField(tenantId, mapping.getTargetType(), mapping.getTargetField());
+            if (target == null) {
+                errors.add("Mapping target is no longer supported: " + key);
+            } else {
+                try {
+                    validateDefaultValueDataType(target, mapping.getDefaultValue());
+                } catch (BusinessException ex) {
+                    errors.add(key + ": " + ex.getMessage());
+                }
+            }
+            try {
+                validateTransformConfig(mapping.getTransformType(), mapping.getTransformConfig());
+            } catch (BusinessException ex) {
+                errors.add(key + ": " + ex.getMessage());
+            }
+        }
+
+        targetCounts.forEach((key, count) -> {
+            if (count > 1) {
+                errors.add("Duplicate mapping target is not allowed for config: " + key);
+            }
+        });
+
+        List<LeadIngestionTargetField> targetFields = leadIngestionTargetFieldService.listTargetFields(tenantId);
+        for (LeadIngestionTargetField target : targetFields) {
+            if (!Boolean.TRUE.equals(target.getRequired())) {
+                continue;
+            }
+            boolean mapped = activeMappings.stream().anyMatch(mapping ->
+                mapping.getTargetType() == target.getTargetType()
+                    && target.getFieldKey().equals(mapping.getTargetField())
+                    && mapping.getSourcePath() != null
+                    && !mapping.getSourcePath().isBlank());
+            if (!mapped) {
+                errors.add("Missing required mapping for CRM field '" + target.getFieldKey()
+                    + "' (" + target.getTargetType() + ":" + target.getFieldKey() + ")");
+            }
+        }
+
+        return errors;
+    }
+
+    @Transactional(readOnly = true)
+    public void requireActivationReady(UUID tenantId, UUID configId) {
+        List<String> errors = findActivationErrors(tenantId, configId);
+        if (!errors.isEmpty()) {
+            throw new BusinessException(
+                "VALIDATION_ERROR",
+                "Cannot activate source. " + String.join("; ", errors));
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<LeadIngestionFieldMappingResponse> listMappings(UUID tenantId, UUID configId) {
         ensureConfig(configId, tenantId);
@@ -64,6 +144,7 @@ public class LeadIngestionMappingService {
         validateSourcePath(request.getSourcePath(), normalizedSourcePath);
         String normalizedTargetField = normalizeTargetField(request.getTargetField());
         validateTarget(tenantId, request.getTargetType(), normalizedTargetField);
+        LeadIngestionTargetField targetField = validateDefaultValueType(tenantId, request.getTargetType(), normalizedTargetField, request.getDefaultValue());
         ensureNoDuplicateTarget(tenantId, configId, request.getTargetType(), normalizedTargetField, null);
         validateTransformConfig(request.getTransformType(), request.getTransformConfig());
         Integer displayOrder = request.getDisplayOrder();
@@ -96,6 +177,7 @@ public class LeadIngestionMappingService {
         validateSourcePath(request.getSourcePath(), normalizedSourcePath);
         String normalizedTargetField = normalizeTargetField(request.getTargetField());
         validateTarget(tenantId, request.getTargetType(), normalizedTargetField);
+        LeadIngestionTargetField targetField = validateDefaultValueType(tenantId, request.getTargetType(), normalizedTargetField, request.getDefaultValue());
         ensureNoDuplicateTarget(tenantId, configId, request.getTargetType(), normalizedTargetField, mappingId);
         validateTransformConfig(request.getTransformType(), request.getTransformConfig());
         Integer displayOrder = request.getDisplayOrder();
@@ -286,6 +368,64 @@ public class LeadIngestionMappingService {
     private void validateTarget(UUID tenantId, LeadIngestionTargetType targetType, String targetField) {
         if (!leadIngestionTargetFieldService.isSupportedTarget(targetType, targetField, tenantId)) {
             throw new BusinessException("VALIDATION_ERROR", "Unsupported target field for mapping: " + targetType + ":" + targetField);
+        }
+    }
+
+    private LeadIngestionTargetField validateDefaultValueType(
+            UUID tenantId,
+            LeadIngestionTargetType targetType,
+            String targetField,
+            String defaultValue) {
+        LeadIngestionTargetField target = leadIngestionTargetFieldService.findTargetField(tenantId, targetType, targetField);
+        if (target == null) {
+            throw new BusinessException("VALIDATION_ERROR", "Unsupported target field for mapping: " + targetType + ":" + targetField);
+        }
+        validateDefaultValueDataType(target, defaultValue);
+        return target;
+    }
+
+    private void validateDefaultValueDataType(LeadIngestionTargetField target, String defaultValue) {
+        if (defaultValue == null || defaultValue.isBlank()) {
+            return;
+        }
+        String dataType = target.getDataType() == null ? "STRING" : target.getDataType().trim().toUpperCase(Locale.ROOT);
+        String value = defaultValue.trim();
+        switch (dataType) {
+            case "NUMBER", "INTEGER" -> {
+                try {
+                    java.math.BigDecimal number = new java.math.BigDecimal(value);
+                    if ("INTEGER".equals(dataType) && number.stripTrailingZeros().scale() > 0) {
+                        throw new BusinessException("VALIDATION_ERROR", "Default value must be an integer for " + target.getFieldKey());
+                    }
+                    if ("score".equals(target.getFieldKey())
+                        && (number.compareTo(java.math.BigDecimal.ZERO) < 0
+                        || number.compareTo(java.math.BigDecimal.valueOf(100)) > 0)) {
+                        throw new BusinessException("VALIDATION_ERROR", "Default value for score must be between 0 and 100");
+                    }
+                } catch (NumberFormatException ex) {
+                    throw new BusinessException("VALIDATION_ERROR", "Default value must be a number for " + target.getFieldKey());
+                }
+            }
+            case "BOOLEAN" -> {
+                if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
+                    throw new BusinessException("VALIDATION_ERROR", "Default value must be true or false for " + target.getFieldKey());
+                }
+            }
+            case "DATE" -> {
+                try {
+                    java.time.LocalDate.parse(value, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+                } catch (Exception ex) {
+                    throw new BusinessException("VALIDATION_ERROR", "Default value must use yyyy-MM-dd for " + target.getFieldKey());
+                }
+            }
+            case "EMAIL" -> {
+                if (!value.matches("^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}$")) {
+                    throw new BusinessException("VALIDATION_ERROR", "Default value must be a valid email for " + target.getFieldKey());
+                }
+            }
+            default -> {
+                // Text-like types accept any default value.
+            }
         }
     }
 

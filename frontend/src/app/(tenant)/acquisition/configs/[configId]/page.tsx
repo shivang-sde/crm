@@ -43,6 +43,7 @@ import {
   useDeleteAcquisitionConfig,
   useUpdateAcquisitionConfig,
   useLeadIngestionMappings,
+  useLeadIngestionTargetFields,
   useLeadIngestionEvents,
   usePollingStatus,
   useTestPolling,
@@ -50,6 +51,7 @@ import {
 } from "@/lib/hooks/acquisition";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { AcquisitionConfigDialog } from "@/components/acquisition/AcquisitionConfigDialog";
+import { IntegrationDocumentationPanel } from "@/components/acquisition/IntegrationDocumentationPanel";
 import type { LeadIngestionConfigCreateRequest } from "@/types/acquisition";
 
 function PollingCard({ configId }: { configId: string }) {
@@ -288,6 +290,7 @@ export default function SourceDetailPage() {
   const { canViewAcquisition, canEditAcquisition, canDeleteAcquisition } = usePermissions();
   const { data: config, isLoading, isError, refetch } = useAcquisitionConfig(configId);
   const mappingsQ = useLeadIngestionMappings(configId);
+  const targetFieldsQ = useLeadIngestionTargetFields(configId);
   const eventsQ = useLeadIngestionEvents(configId, { page: 0, size: 5 });
 
   const updateConfig = useUpdateAcquisitionConfig();
@@ -331,24 +334,42 @@ export default function SourceDetailPage() {
 
   const mappings = mappingsQ.data?.data ?? [];
   const activeMappings = mappings.filter((m) => m.active).length;
+  const targetFields = targetFieldsQ.data?.data ?? [];
+  const missingRequiredTargets = targetFields.filter(
+    (tf) =>
+      tf.required &&
+      !mappings.some(
+        (m) => m.active && m.targetType === tf.targetType && m.targetField === tf.fieldKey
+      )
+  );
   const events = eventsQ.data?.data ?? [];
   const isActive = !!config.active;
+  const isLegacy =
+    config.transportType === "FORM" ||
+    config.transportType === "POLLING" ||
+    config.transportType === "CONNECTOR";
   const isSupported =
     config.transportType === "WEBHOOK" ||
     config.transportType === "IMPORT" ||
-    config.transportType === "FORM" ||
     config.transportType === "API" ||
-    config.transportType === "POLLING";
+    isLegacy;
   const isWebhook = config.transportType === "WEBHOOK";
   const isImport = config.transportType === "IMPORT";
   const isForm = config.transportType === "FORM";
   const isDirectApi = config.transportType === "API";
   const isPolling = config.transportType === "POLLING";
-  const needsConfig = activeMappings === 0;
+  const needsConfig = activeMappings === 0; 
+  const canShowDocs = isWebhook || isDirectApi;
 
   const handleToggle = async () => {
-    if (!isSupported) {
-      toast.error("Only Webhook and CSV Import can be activated");
+    if (!isActive && isLegacy) {
+      toast.error("Legacy source types cannot be activated. Existing data remains available.");
+      return;
+    }
+    if (!isActive && isDirectApi && missingRequiredTargets.length > 0) {
+      toast.error(
+        `Map required CRM fields before activation: ${missingRequiredTargets.map((t) => t.label).join(", ")}`
+      );
       return;
     }
     try {
@@ -423,10 +444,11 @@ export default function SourceDetailPage() {
       <Tabs defaultValue="overview" className="w-full">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="mapping">Mapping</TabsTrigger>
-          <TabsTrigger value="test">Test</TabsTrigger>
+          <TabsTrigger value="mapping">Field Mapping</TabsTrigger>
+          {canShowDocs && <TabsTrigger value="documentation">API Documentation</TabsTrigger>}
+          <TabsTrigger value="test">Test Integration</TabsTrigger>
           <TabsTrigger value="events">Events</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="settings">Activation Status</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4 mt-4">
@@ -659,6 +681,12 @@ export default function SourceDetailPage() {
           </Card>
         </TabsContent>
 
+        {canShowDocs && (
+          <TabsContent value="documentation" className="space-y-3 mt-4">
+            <IntegrationDocumentationPanel configId={config.id} />
+          </TabsContent>
+        )}
+
         <TabsContent value="test" className="space-y-3 mt-4">
           <Card>
             <CardHeader>
@@ -716,7 +744,12 @@ export default function SourceDetailPage() {
                 {canEditAcquisition && (
                   <>
                     <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>Edit source</Button>
-                    <Button variant="outline" size="sm" onClick={handleToggle} disabled={!isSupported}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleToggle}
+                      disabled={!isSupported || (!isActive && isLegacy)}
+                    >
                       <Power className="mr-1 h-3 w-3" /> {isActive ? "Deactivate" : "Activate"}
                     </Button>
                   </>
@@ -727,8 +760,11 @@ export default function SourceDetailPage() {
                   </Button>
                 )}
               </div>
-              {!isSupported && (
-                <p className="text-xs text-amber-600 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Only Webhook, Import, Form, Direct API and Polling can be activated.</p>
+              {isLegacy && (
+                <p className="text-xs text-amber-600 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Legacy source: kept for existing data. New sources cannot use this type.</p>
+              )}
+              {!isLegacy && isDirectApi && !isActive && missingRequiredTargets.length > 0 && (
+                <p className="text-xs text-amber-600 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Map required CRM fields before activation: {missingRequiredTargets.map((t) => t.label).join(", ")}</p>
               )}
               {isPolling && (
                 <PollingSettingsEditor config={config} />

@@ -17,6 +17,14 @@ export const leadIngestionTransportTypes: LeadIngestionTransportType[] = [
   "IMPORT",
 ];
 
+// Types shown in the create-source selector. Public Form and Polling remain in
+// the union above only so existing records can still be displayed.
+export const selectableAcquisitionTransportTypes: LeadIngestionTransportType[] = [
+  "WEBHOOK",
+  "API",
+  "IMPORT",
+];
+
 export interface LeadIngestionConfigResponse {
   id: string;
   name: string;
@@ -281,4 +289,60 @@ export interface CsvImportResponse {
   rejected: number;
   failed: number;
   rows: CsvImportRowResult[];
+}
+
+export interface IntegrationDocumentationHeader {
+  name: string;
+  value: string;
+  required: boolean;
+  description?: string | null;
+}
+
+export interface IntegrationDocumentationField {
+  sourcePath: string;
+  targetType: string;
+  targetField: string;
+  crmLabel: string;
+  dataType: string;
+  requiredInPayload: boolean;
+  mappingRequired: boolean;
+  transformType: string;
+  description?: string | null;
+}
+
+export interface IntegrationDocumentationError {
+  status: number;
+  code: string;
+  message: string;
+  cause?: string | null;
+}
+
+export interface IntegrationDocumentationResponse {
+  configId: string;
+  integrationName: string;
+  sourceType: string;
+  endpointPath: string;
+  endpointUrl: string;
+  method: string;
+  contentType: string;
+  authentication: string;
+  requiredHeaderLines: string[];
+  headers: IntegrationDocumentationHeader[];
+  requestSchema: Record<string, unknown>;
+  fields: IntegrationDocumentationField[];
+  requestExample: Record<string, unknown>;
+  requestExampleJson: string;
+  successStatusCode: number;
+  successResponseExample: Record<string, unknown>;
+  validationErrorExample: Record<string, unknown>;
+  errorResponses: IntegrationDocumentationError[];
+  duplicateBehavior: string;
+  idempotency: string;
+  rateLimit: string;
+  retryPolicy: string;
+  payloadLimit: string;
+  curlExample: string;
+  activationReady: boolean;
+  validationErrors: string[];
+  notes: string[];
 }

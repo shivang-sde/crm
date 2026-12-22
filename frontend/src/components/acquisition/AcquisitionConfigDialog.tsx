@@ -33,12 +33,12 @@ export function AcquisitionConfigDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {editing ? "Edit source" : "Create webhook source"}
+            {editing ? "Edit source" : "Create source"}
           </DialogTitle>
           <DialogDescription>
             {editing
-              ? "Update the source name and status. Only Webhook is activatable."
-              : "Step 1 — Choose Webhook (only available transport). Steps 2–5: configure → map → test → activate."}
+              ? "Update the source name and status."
+              : "Choose Webhook, Direct API or CSV Import. Public Form and Polling are not available for new sources."}
           </DialogDescription>
         </DialogHeader>
         <AcquisitionConfigForm

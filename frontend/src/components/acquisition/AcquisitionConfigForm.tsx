@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   acquisitionConfigSchema,
   LeadIngestionConfigResponse,
+  selectableAcquisitionTransportTypes,
   type AcquisitionConfigFormInput,
   type AcquisitionConfigFormOutput,
   type LeadIngestionConfigCreateRequest,
@@ -26,21 +27,21 @@ import {
 } from "@/types/acquisition";
 
 const transportLabels: Record<LeadIngestionTransportType, string> = {
-  WEBHOOK: "Website / External System",
-  API: "External System (API)",
-  FORM: "Public Form",
+  WEBHOOK: "Webhook (Website / External System)",
+  API: "Direct API",
+  FORM: "Public Form (legacy)",
   CONNECTOR: "Connector",
-  POLLING: "External System (Polling)",
-  IMPORT: "File Import",
+  POLLING: "Polling (legacy)",
+  IMPORT: "CSV File Import",
 };
 
-const transportAvailability: Record<LeadIngestionTransportType, { available: boolean; note: string }> = {
-  WEBHOOK: { available: true, note: "Website, landing page, or any system that can POST leads" },
-  IMPORT: { available: true, note: "Upload a CSV file" },
-  FORM: { available: true, note: "Shareable public form" },
-  API: { available: true, note: "Direct API for developers" },
-  POLLING: { available: true, note: "Sync from an external API on a schedule" },
-  CONNECTOR: { available: false, note: "Coming soon" },
+const transportNotes: Partial<Record<LeadIngestionTransportType, string>> = {
+  WEBHOOK: "External systems POST JSON to a unique endpoint. Map each payload shape to CRM lead fields.",
+  API: "Direct API for developers. Save the source inactive, add required field mappings, then activate.",
+  IMPORT: "Upload a CSV file and map columns to CRM lead fields.",
+  FORM: "Public Form is not available for new integrations. Existing configurations remain viewable.",
+  POLLING: "Polling is not available for new integrations. Existing configurations remain viewable.",
+  CONNECTOR: "Connector is not available.",
 };
 
 interface AcquisitionConfigFormProps {
@@ -56,11 +57,14 @@ export function AcquisitionConfigForm({
   submitLabel = "Save",
   isSubmitting = false,
 }: AcquisitionConfigFormProps) {
-  const getDefaultValues = (): AcquisitionConfigFormInput => ({
-    name: initialValues?.name ?? "",
-    transportType: initialValues?.transportType ?? "WEBHOOK",
-    active: initialValues?.active ?? true,
-  });
+  const getDefaultValues = (): AcquisitionConfigFormInput => {
+    const transportType = initialValues?.transportType ?? "WEBHOOK";
+    return {
+      name: initialValues?.name ?? "",
+      transportType,
+      active: initialValues?.active ?? (transportType === "API" ? false : true),
+    };
+  };
 
   const form = useForm<
     AcquisitionConfigFormInput,
@@ -77,18 +81,26 @@ export function AcquisitionConfigForm({
   }, [initialValues]);
 
   const selectedTransport = form.watch("transportType") as LeadIngestionTransportType;
-  const selectedAvailable = transportAvailability[selectedTransport]?.available ?? false;
+  const existingLegacyType =
+    initialValues?.transportType &&
+    !selectableAcquisitionTransportTypes.includes(initialValues.transportType)
+      ? initialValues.transportType
+      : null;
+  const isExistingLegacyType = existingLegacyType !== null;
+  const selectableTypes: LeadIngestionTransportType[] = existingLegacyType
+    ? [existingLegacyType]
+    : selectableAcquisitionTransportTypes;
+  const isNewDirectApi = !initialValues && selectedTransport === "API";
 
   const handleSubmit = (values: AcquisitionConfigFormOutput) => {
-    const avail = transportAvailability[values.transportType as LeadIngestionTransportType]?.available;
-    if (!avail) {
-      form.setError("transportType", { message: "This transport is not yet available — only Webhook can be created." });
+    if (!selectableAcquisitionTransportTypes.includes(values.transportType) && !isExistingLegacyType) {
+      form.setError("transportType", { message: "This source type is not available for new integrations." });
       return;
     }
     const payload: LeadIngestionConfigCreateRequest = {
       name: values.name.trim(),
       transportType: values.transportType,
-      active: values.active,
+      active: values.transportType === "API" && !initialValues ? false : values.active,
       settings: {},
     };
 
@@ -120,43 +132,34 @@ export function AcquisitionConfigForm({
 
         <Select
           value={form.watch("transportType")}
-          onValueChange={(value) =>
-            form.setValue("transportType", value as LeadIngestionTransportType, {
+          onValueChange={(value) => {
+            const nextType = value as LeadIngestionTransportType;
+            form.setValue("transportType", nextType, {
               shouldDirty: true,
               shouldValidate: true,
-            })
-          }
+            });
+            if (!initialValues && nextType === "API") {
+              form.setValue("active", false, { shouldDirty: true });
+            }
+          }}
+          disabled={isExistingLegacyType}
         >
           <SelectTrigger>
             <SelectValue placeholder="Select transport" />
           </SelectTrigger>
 
           <SelectContent>
-            {Object.entries(transportLabels).map(([value, label]) => {
-              const avail = transportAvailability[value as LeadIngestionTransportType]?.available;
-              return (
-                <SelectItem key={value} value={value} disabled={!avail}>
-                  <span className="flex items-center gap-2">
-                    {label}
-                    {!avail && <span className="text-[10px] text-muted-foreground">(Coming soon)</span>}
-                    {avail && <span className="text-[10px] text-green-600">✓ Available</span>}
-                  </span>
-                </SelectItem>
-              );
-            })}
+            {selectableTypes.map((value) => (
+              <SelectItem key={value} value={value}>
+                {transportLabels[value]}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
 
-        {!selectedAvailable && (
-          <p className="text-xs text-amber-600 flex items-center gap-1">
-            This transport is not yet available — only Webhook can be created and activated. Others are shown for roadmap clarity.
-          </p>
-        )}
-        {selectedAvailable && (
-          <p className="text-xs text-muted-foreground">
-            Webhook: external system POSTs JSON to a unique public endpoint. Different sources can have different payload shapes — map them to the same CRM lead.
-          </p>
-        )}
+        <p className="text-xs text-muted-foreground">
+          {transportNotes[selectedTransport] ?? "Choose a supported source type."}
+        </p>
 
         {form.formState.errors.transportType && (
           <p className="text-sm text-red-500">
@@ -180,7 +183,7 @@ export function AcquisitionConfigForm({
 
       <div className="flex items-center justify-between rounded-lg border p-3">
         <div>
-          <Label htmlFor="active" className={!selectedAvailable ? "text-muted-foreground" : ""}>
+          <Label htmlFor="active" className={isNewDirectApi ? "text-muted-foreground" : ""}>
             Status
           </Label>
           <p className="text-xs text-muted-foreground">
@@ -190,7 +193,7 @@ export function AcquisitionConfigForm({
         <Switch
           id="active"
           checked={form.watch("active")}
-          disabled={!selectedAvailable}
+          disabled={isNewDirectApi}
           onCheckedChange={(value) =>
             form.setValue("active", value, {
               shouldDirty: true,
@@ -198,7 +201,12 @@ export function AcquisitionConfigForm({
           }
         />
       </div>
-      {!initialValues && selectedAvailable && (
+      {isNewDirectApi && (
+        <p className="text-xs text-amber-600">
+          Direct API sources start inactive. Add mapping for every required CRM field, then activate the source.
+        </p>
+      )}
+      {!initialValues && !isNewDirectApi && (
         <p className="text-xs text-muted-foreground">
           Next: discover a sample payload → map fields → test preview → activate.
         </p>

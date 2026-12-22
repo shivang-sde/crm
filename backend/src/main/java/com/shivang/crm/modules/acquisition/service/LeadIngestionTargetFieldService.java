@@ -74,6 +74,16 @@ public class LeadIngestionTargetFieldService {
         return targetFields;
     }
 
+    public LeadIngestionTargetField findTargetField(UUID tenantId, LeadIngestionTargetType targetType, String fieldKey) {
+        if (targetType == null || fieldKey == null || fieldKey.isBlank()) {
+            return null;
+        }
+        return listTargetFields(tenantId).stream()
+            .filter(field -> field.getTargetType() == targetType && fieldKey.equals(field.getFieldKey()))
+            .findFirst()
+            .orElse(null);
+    }
+
     public boolean isSupportedTarget(LeadIngestionTargetType targetType, String targetField, UUID tenantId) {
         if (targetType == null || targetField == null || targetField.isBlank()) {
             return false;

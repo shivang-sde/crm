@@ -45,7 +45,9 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/api") ||
     pathname.startsWith("/static") ||
     pathname === "/favicon.ico" ||
-    pathname.startsWith("/icons/")
+    pathname.startsWith("/icons/") ||
+    pathname.startsWith("/swagger-ui") ||
+    pathname.startsWith("/v3/api-docs")
   ) {
     return NextResponse.next();
   }

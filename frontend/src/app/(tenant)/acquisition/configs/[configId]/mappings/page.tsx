@@ -223,6 +223,19 @@ export default function AcquisitionMappingsPage() {
   }, [mappings]);
 
   const handleSave = async (values: LeadIngestionFieldMappingRequest) => {
+    const duplicate = mappings.some(
+      (m) =>
+        m.active &&
+        m.id !== editing?.id &&
+        m.targetType === values.targetType &&
+        m.targetField === values.targetField
+    );
+    if (duplicate) {
+      toast.error(
+        `This CRM field is already mapped: ${values.targetType}:${values.targetField}`
+      );
+      return;
+    }
     try {
       if (editing?.id) {
         await updateMapping.mutateAsync(values);

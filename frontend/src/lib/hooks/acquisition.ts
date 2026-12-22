@@ -21,6 +21,8 @@ export const acquisitionKeys = {
     [...acquisitionKeys.all, "events", configId, params ?? {}] as const,
   eventDetail: (configId: string, eventId: string) =>
     [...acquisitionKeys.all, "events", configId, "detail", eventId] as const,
+  documentation: (configId: string) =>
+    [...acquisitionKeys.all, "documentation", configId] as const,
 };
 
 export function useAcquisitionConfigs() {
@@ -59,6 +61,7 @@ export function useUpdateAcquisitionConfig() {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: acquisitionKeys.lists() });
       qc.invalidateQueries({ queryKey: acquisitionKeys.detail(variables.id) });
+      qc.invalidateQueries({ queryKey: acquisitionKeys.documentation(variables.id) });
     },
   });
 }
@@ -98,6 +101,15 @@ export function useLeadIngestionTargetFields(configId?: string) {
   });
 }
 
+export function useLeadIngestionDocumentation(configId?: string) {
+  return useQuery({
+    queryKey: acquisitionKeys.documentation(configId ?? ""),
+    queryFn: () => acquisitionApi.getDocumentation(configId ?? ""),
+    enabled: Boolean(configId),
+    retry: false,
+  });
+}
+
 export function useCreateLeadIngestionMapping(configId: string) {
   const qc = useQueryClient();
 
@@ -106,6 +118,7 @@ export function useCreateLeadIngestionMapping(configId: string) {
       acquisitionApi.createMapping(configId, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: acquisitionKeys.mappings(configId) });
+      qc.invalidateQueries({ queryKey: acquisitionKeys.documentation(configId) });
     },
   });
 }
@@ -118,6 +131,7 @@ export function useUpdateLeadIngestionMapping(configId: string, mappingId: strin
       acquisitionApi.updateMapping(configId, mappingId, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: acquisitionKeys.mappings(configId) });
+      qc.invalidateQueries({ queryKey: acquisitionKeys.documentation(configId) });
       qc.invalidateQueries({
         queryKey: [...acquisitionKeys.mappings(configId), "detail", mappingId],
       });
@@ -132,6 +146,7 @@ export function useDeleteLeadIngestionMapping(configId: string) {
     mutationFn: (mappingId: string) => acquisitionApi.deleteMapping(configId, mappingId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: acquisitionKeys.mappings(configId) });
+      qc.invalidateQueries({ queryKey: acquisitionKeys.documentation(configId) });
     },
   });
 }

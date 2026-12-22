@@ -25,12 +25,24 @@ const nextConfig: NextConfig = {
       },
       {
         // Generated OpenAPI UI is linked from Settings > Integrations > Feedback Requests.
+        source: "/swagger-ui",
+        destination: `${backendProxyUrl}/swagger-ui/index.html`,
+      },
+      {
+        source: "/swagger-ui.html",
+        destination: `${backendProxyUrl}/swagger-ui/index.html`,
+      },
+      {
         source: "/swagger-ui/:path*",
         destination: `${backendProxyUrl}/swagger-ui/:path*`,
       },
       {
         source: "/v3/api-docs",
         destination: `${backendProxyUrl}/v3/api-docs`,
+      },
+      {
+        source: "/v3/api-docs.yaml",
+        destination: `${backendProxyUrl}/v3/api-docs.yaml`,
       },
       {
         source: "/v3/api-docs/:path*",

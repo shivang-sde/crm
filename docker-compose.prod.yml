@@ -243,6 +243,9 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
         # Browser Connect exchange origin. Must be the public Connect origin.
         NEXT_PUBLIC_CONNECT_URL: ${NEXT_PUBLIC_CONNECT_URL:-https://meet.sellspark.in}
+        # Server-side Next.js rewrites (including /swagger-ui and /v3/api-docs)
+        # must reach the backend over the internal Docker network.
+        BACKEND_PROXY_URL: http://backend:8080
 
     image: crm-frontend:latest
     container_name: crm-frontend
@@ -260,6 +263,7 @@ services:
 
       # Server-side Next.js code can use the internal container address.
       INTERNAL_API_URL: http://backend:8080/api/v1
+      BACKEND_PROXY_URL: http://backend:8080
 
     ports:
       - "127.0.0.1:3005:3000"

@@ -49,6 +49,7 @@ import {
   LeadIngestionConfigResponse,
   LeadIngestionConfigCreateRequest,
   LeadIngestionTransportType,
+  selectableAcquisitionTransportTypes,
 } from "@/types/acquisition";
 
 const transportLabels: Record<LeadIngestionTransportType, string> = {
@@ -61,12 +62,12 @@ const transportLabels: Record<LeadIngestionTransportType, string> = {
 };
 
 const transportAvailability: Record<LeadIngestionTransportType, { available: boolean; note: string }> = {
-  WEBHOOK: { available: true, note: "Webhook — available now" },
-  IMPORT: { available: true, note: "CSV import — available now" },
-  FORM: { available: true, note: "Public form — available now" },
-  API: { available: true, note: "Direct API — available now" },
-  POLLING: { available: true, note: "API Polling — available now" },
-  CONNECTOR: { available: false, note: "Coming soon" },
+  WEBHOOK: { available: true, note: "Webhook — supported" },
+  IMPORT: { available: true, note: "CSV import — supported" },
+  API: { available: true, note: "Direct API — supported (mapping required before activation)" },
+  FORM: { available: false, note: "Public Form is not available for new sources" },
+  POLLING: { available: false, note: "Polling is not available for new sources" },
+  CONNECTOR: { available: false, note: "Not available" },
 };
 
 function SourceCard({
@@ -92,14 +93,17 @@ function SourceCard({
   const lastEvent = events[0];
 
   const isSupported = transportAvailability[config.transportType]?.available ?? false;
+  const isLegacy = config.transportType === "FORM" || config.transportType === "POLLING" || config.transportType === "CONNECTOR";
   const needsConfig = activeMappings === 0;
-  const health: { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 } = !isSupported
-    ? { label: "Unsupported", variant: "destructive", icon: XCircle }
-    : !config.active
-      ? { label: "Inactive", variant: "secondary", icon: Clock }
-      : needsConfig
-        ? { label: "Needs configuration", variant: "outline", icon: AlertTriangle }
-        : { label: "Active", variant: "default", icon: CheckCircle2 };
+  const health: { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 } = isLegacy
+    ? { label: "Legacy", variant: "outline", icon: Clock }
+    : !isSupported
+      ? { label: "Unsupported", variant: "destructive", icon: XCircle }
+      : !config.active
+        ? { label: "Inactive", variant: "secondary", icon: Clock }
+        : needsConfig
+          ? { label: "Needs configuration", variant: "outline", icon: AlertTriangle }
+          : { label: "Active", variant: "default", icon: CheckCircle2 };
 
   const HealthIcon = health.icon;
 
@@ -118,8 +122,8 @@ function SourceCard({
             </CardTitle>
             <CardDescription className="truncate">
               {transportLabels[config.transportType] ?? config.transportType}
-              {!isSupported && " · Coming soon"}
-              {config.publicKey && isSupported && ` · ${config.inboundPath ?? `/api/v1/public/acquisition/${config.publicKey}`}`}
+              {isLegacy && " · not available for new sources"}
+              {config.publicKey && !isLegacy && ` · ${config.inboundPath ?? `/api/v1/public/acquisition/${config.publicKey}`}`}
             </CardDescription>
           </div>
           <Badge variant={health.variant} className="shrink-0">
@@ -224,9 +228,14 @@ function SourceCard({
           </div>
         )}
 
-        {!isSupported && (
+        {isLegacy && (
           <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
-            <AlertTriangle className="h-3 w-3" /> This transport is not yet available — configuration is view-only.
+            <AlertTriangle className="h-3 w-3" /> Legacy source: kept for existing data. New sources cannot use this type.
+          </p>
+        )}
+        {!isSupported && !isLegacy && (
+          <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+            <AlertTriangle className="h-3 w-3" /> This transport is not available.
           </p>
         )}
 
@@ -272,7 +281,12 @@ function SourceCard({
               <Button variant="outline" size="sm" onClick={() => onEdit(config)}>
                 <Pencil className="mr-1 h-3 w-3" /> Edit
               </Button>
-              <Button variant="outline" size="sm" onClick={() => onToggle(config)} disabled={!isSupported}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onToggle(config)}
+                disabled={isLegacy && !config.active}
+              >
                 <Power className="mr-1 h-3 w-3" /> {config.active ? "Deactivate" : "Activate"}
               </Button>
             </>
@@ -322,9 +336,12 @@ export default function AcquisitionPage() {
   }
 
   const handleSave = async (values: LeadIngestionConfigCreateRequest) => {
-    const avail = transportAvailability[values.transportType]?.available;
-    if (!avail) {
-      toast.error("This transport is not yet available.");
+    const isExistingLegacy = Boolean(
+      editing?.transportType &&
+        !selectableAcquisitionTransportTypes.includes(editing.transportType)
+    );
+    if (!selectableAcquisitionTransportTypes.includes(values.transportType) && !isExistingLegacy) {
+      toast.error("This source type is not available for new integrations.");
       return;
     }
     try {
@@ -354,8 +371,8 @@ export default function AcquisitionPage() {
   };
 
   const handleToggle = async (config: LeadIngestionConfigResponse) => {
-    if (!transportAvailability[config.transportType]?.available) {
-      toast.error("Unsupported transport cannot be activated");
+    if (!config.active && !transportAvailability[config.transportType]?.available) {
+      toast.error("This source type cannot be activated");
       return;
     }
     // check needs config: warn but allow backend to validate
@@ -418,7 +435,7 @@ export default function AcquisitionPage() {
             <CardTitle className="text-2xl">{isLoading ? <Skeleton className="h-7 w-12" /> : configs.length}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            {webhookCount} Webhook · {importCount} Import · {formCount} Form · {apiCount} Direct API · {pollingCount} Polling · {configs.length - webhookCount - importCount - formCount - apiCount - pollingCount} other
+            {webhookCount} Webhook · {apiCount} Direct API · {importCount} CSV Import · {formCount + pollingCount} legacy
           </CardContent>
         </Card>
         <Card>
@@ -441,10 +458,10 @@ export default function AcquisitionPage() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Transports</CardDescription>
-            <CardTitle className="text-sm">Webhook ✓ · Import ✓ · Form ✓ · Direct API ✓ · Polling ✓</CardTitle>
+            <CardDescription>Supported source types</CardDescription>
+            <CardTitle className="text-sm">Webhook ✓ · Direct API ✓ · CSV Import ✓</CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">Connector — coming later (LEAD-ING-8)</CardContent>
+          <CardContent className="text-xs text-muted-foreground">Public Form and Polling are unavailable for new sources</CardContent>
         </Card>
       </div>
 
@@ -452,11 +469,13 @@ export default function AcquisitionPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">How leads arrive</CardTitle>
-          <CardDescription>Webhook and CSV Import are fully supported. Other transports are shown for roadmap clarity and cannot be activated.</CardDescription>
+          <CardDescription>Webhook, Direct API and CSV Import are supported. Public Form and Polling are unavailable for new sources; existing configurations stay visible.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-2 md:grid-cols-3">
-            {(Object.entries(transportAvailability) as [LeadIngestionTransportType, { available: boolean; note: string }][]).map(([k, v]) => (
+            {(Object.entries(transportAvailability) as [LeadIngestionTransportType, { available: boolean; note: string }][])
+              .filter(([k]) => selectableAcquisitionTransportTypes.includes(k))
+              .map(([k, v]) => (
               <div
                 key={k}
                 className={`rounded-lg border p-3 flex flex-col gap-1 ${v.available ? "bg-green-50 border-green-200 dark:bg-green-950/20" : "bg-muted/30 opacity-75"}`}

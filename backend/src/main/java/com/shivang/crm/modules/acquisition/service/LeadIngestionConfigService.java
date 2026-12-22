@@ -2,7 +2,9 @@ package com.shivang.crm.modules.acquisition.service;
 
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -31,20 +33,36 @@ public class LeadIngestionConfigService {
     private static final String PUBLIC_KEY_PREFIX = "acq_";
     private static final int RANDOM_BYTES_LENGTH = 18;
     private static final int MAX_KEY_GENERATION_ATTEMPTS = 10;
+    private static final Set<LeadIngestionTransportType> SUPPORTED_CREATE_TYPES = EnumSet.of(
+        LeadIngestionTransportType.WEBHOOK,
+        LeadIngestionTransportType.API,
+        LeadIngestionTransportType.IMPORT);
 
     private final LeadIngestionConfigRepository leadIngestionConfigRepository;
+    private final LeadIngestionMappingService leadIngestionMappingService;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public LeadIngestionConfigResponse create(UUID tenantId, LeadIngestionConfigCreateRequest request) {
         log.info("Creating lead ingestion config for tenant: {}", tenantId);
 
         validateNameIfProvided(request.getName());
+        requireSupportedCreateType(request.getTransportType());
+
+        boolean defaultActive = request.getTransportType() == LeadIngestionTransportType.API
+            ? Boolean.FALSE
+            : Boolean.TRUE;
+        boolean active = request.getActive() != null ? request.getActive() : defaultActive;
+        if (request.getTransportType() == LeadIngestionTransportType.API && active) {
+            throw new BusinessException(
+                "VALIDATION_ERROR",
+                "Cannot activate Direct API source. Add field mappings for all required CRM fields first.");
+        }
 
         LeadIngestionConfig entity = LeadIngestionConfig.builder()
             .tenantId(tenantId)
             .name(request.getName().trim())
             .transportType(request.getTransportType())
-            .active(request.getActive() != null ? request.getActive() : Boolean.TRUE)
+            .active(active)
             .settings(request.getSettings())
             .build();
 
@@ -73,6 +91,7 @@ public class LeadIngestionConfigService {
 
         LeadIngestionConfig config = findByIdAndTenant(tenantId, id);
         LeadIngestionTransportType previousTransportType = config.getTransportType();
+        boolean previousActive = Boolean.TRUE.equals(config.getActive());
 
         if (request.getName() != null) {
             validateNameIfProvided(request.getName());
@@ -80,7 +99,10 @@ public class LeadIngestionConfigService {
         }
 
         if (request.getTransportType() != null) {
-            config.setTransportType(request.getTransportType());
+            if (request.getTransportType() != previousTransportType) {
+                requireSupportedCreateType(request.getTransportType());
+                config.setTransportType(request.getTransportType());
+            }
         }
 
         if (request.getActive() != null) {
@@ -89,6 +111,19 @@ public class LeadIngestionConfigService {
 
         if (request.getSettings() != null) {
             config.setSettings(request.getSettings());
+        }
+
+        boolean willBeActive = Boolean.TRUE.equals(config.getActive());
+        boolean activating = willBeActive && !previousActive;
+        if (activating && !SUPPORTED_CREATE_TYPES.contains(config.getTransportType())) {
+            throw new BusinessException(
+                "VALIDATION_ERROR",
+                "Transport type " + config.getTransportType() + " is not available for activation. Supported types: WEBHOOK, API, IMPORT.");
+        }
+        boolean wasActiveApi = previousTransportType == LeadIngestionTransportType.API && previousActive;
+        boolean willBeApi = config.getTransportType() == LeadIngestionTransportType.API;
+        if (willBeApi && willBeActive && !wasActiveApi) {
+            leadIngestionMappingService.requireActivationReady(tenantId, id);
         }
 
         if (isPublicTransport(config.getTransportType())
@@ -118,6 +153,17 @@ public class LeadIngestionConfigService {
     private void validateNameIfProvided(String name) {
         if (name == null || name.isBlank()) {
             throw new BusinessException("VALIDATION_ERROR", "Configuration name is required");
+        }
+    }
+
+    private void requireSupportedCreateType(LeadIngestionTransportType transportType) {
+        if (transportType == null) {
+            throw new BusinessException("VALIDATION_ERROR", "Transport type is required");
+        }
+        if (!SUPPORTED_CREATE_TYPES.contains(transportType)) {
+            throw new BusinessException(
+                "VALIDATION_ERROR",
+                "Transport type " + transportType + " is not supported for new acquisition integrations. Supported types: WEBHOOK, API, IMPORT.");
         }
     }
 
