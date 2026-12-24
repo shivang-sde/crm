@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-import { useDeleteLead } from "@/lib/hooks/leads";
+import { useDeleteLead, usePermanentDeleteLead } from "@/lib/hooks/leads";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import type { LeadResponse } from "@/types/leads";
 
@@ -37,9 +37,11 @@ interface LeadDetailProps {
 
 export function LeadDetail({ lead }: LeadDetailProps) {
   const router = useRouter();
-  const { canEditLeads, canDeleteLeads } = usePermissions();
+  const { canEditLeads, canDeleteLeads, canPermanentlyDeleteLeads } = usePermissions();
   const deleteMutation = useDeleteLead();
+  const permanentDeleteMutation = usePermanentDeleteLead();
   const [showDelete, setShowDelete] = useState(false);
+  const [showPermanentDelete, setShowPermanentDelete] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -90,6 +92,18 @@ export function LeadDetail({ lead }: LeadDetailProps) {
               Delete
             </Button>
           )}
+
+          {canPermanentlyDeleteLeads && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-destructive"
+              onClick={() => setShowPermanentDelete(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Permanent Delete
+            </Button>
+          )}
         </div>
       </div>
 
@@ -113,6 +127,35 @@ export function LeadDetail({ lead }: LeadDetailProps) {
           <LeadTimeline leadId={lead.id} />
         </div>
       </div>
+
+      <AlertDialog
+        open={showPermanentDelete}
+        onOpenChange={setShowPermanentDelete}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Permanently delete this lead?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This action permanently deletes the lead and cannot be undone. The lead will no longer be recoverable.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive hover:bg-destructive/90"
+              onClick={() =>
+                permanentDeleteMutation.mutate(lead.id, {
+                  onSuccess: () => router.push("/leads"),
+                })
+              }
+            >
+              {permanentDeleteMutation.isPending ? "Deleting..." : "Permanently Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={showDelete}

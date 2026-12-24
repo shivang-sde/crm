@@ -86,6 +86,7 @@ export const usePermissions = () => {
   const canViewLeads = hasPermission("lead", "read");
   const canEditLeads = hasPermission("lead", "write");
   const canDeleteLeads = hasPermission("lead", "delete");
+  const canPermanentlyDeleteLeads = hasPermission("lead", "permanent_delete");
 
   const canViewContacts = hasPermission("contact", "read");
   const canEditContacts = hasPermission("contact", "write");
@@ -160,6 +161,7 @@ export const usePermissions = () => {
     canViewLeads,
     canEditLeads,
     canDeleteLeads,
+    canPermanentlyDeleteLeads,
     canViewContacts,
     canEditContacts,
     canDeleteContacts,

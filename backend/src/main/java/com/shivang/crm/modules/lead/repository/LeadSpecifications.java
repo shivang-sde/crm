@@ -96,6 +96,8 @@ public class LeadSpecifications {
             UUID ownerUserId, String searchTerm, Boolean isConverted, String accessScope, UUID currentUserId, List<UUID> teamUserIds) {
         Specification<Lead> spec = byTenantId(tenantId);
 
+        spec = spec.and(notDeleted());
+
         spec = spec.and(
             visibleToUser(accessScope, currentUserId, teamUserIds)
         );

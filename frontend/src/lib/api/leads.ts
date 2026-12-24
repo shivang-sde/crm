@@ -54,6 +54,10 @@ export const leadApi = {
     await api.delete(`/leads/${id}`);
   },
 
+  permanentDeleteLead: async (id: string) => {
+    await api.delete(`/leads/${id}/permanent`);
+  },
+
   assignLead: async (id: string, ownerUserId: string) => {
     const response = await api.put<ApiResponse<LeadResponse>>(`/leads/${id}/assign`, {
       ownerUserId,

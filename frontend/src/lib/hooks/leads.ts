@@ -106,6 +106,18 @@ export function useDeleteLead() {
   });
 }
 
+export function usePermanentDeleteLead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => leadApi.permanentDeleteLead(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["leads"] });
+      toast.success("Lead permanently deleted");
+    },
+    onError: () => toast.error("Failed to permanently delete lead"),
+  });
+}
+
 export function useConvertLead() {
   const queryClient = useQueryClient();
   return useMutation({

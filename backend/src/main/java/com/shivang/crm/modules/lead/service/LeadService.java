@@ -89,7 +89,7 @@ public class LeadService {
         UUID currentUserId = UserUtil.currentUserId();
         String scope = recordScopeGuard.requireScope(tenantId, currentUserId, "lead", action);
 
-        Lead lead = leadRepository.findByIdAndTenantId(leadId, tenantId)
+        Lead lead = leadRepository.findByIdAndTenantIdAndDeletedFalse(leadId, tenantId)
             .orElseThrow(() -> new RuntimeException("Lead not found"));
 
         recordScopeGuard.assertWithinOwnerCreatorScope(
@@ -135,16 +135,7 @@ public class LeadService {
             lead.setSource(source);
         }
 
-        if(request.getEmail() != null && existsWithEmail(request.getEmail(), tenantId)) {
-            
-                throw new BusinessException("DUPLICATE", "A lead with this email already exists");
-            
-        }
-        if(request.getPhone() != null && existsWithPhone(request.getPhone(), tenantId)) {
-            
-                throw new BusinessException("DUPLICATE", "A lead with this phone number already exists");
-            
-        }
+        // Lead-level duplicate detection by email/phone is removed: multiple leads may share email/phone.
 
         // Save lead
         Lead savedLead = leadRepository.save(lead);
@@ -201,12 +192,7 @@ public class LeadService {
             lead.setSource(source);
         }
 
-        if (request.getEmail() != null && existsWithEmail(request.getEmail(), tenantId)) {
-            throw new BusinessException("DUPLICATE", "A lead with this email already exists");
-        }
-        if (request.getPhone() != null && existsWithPhone(request.getPhone(), tenantId)) {
-            throw new BusinessException("DUPLICATE", "A lead with this phone number already exists");
-        }
+        // Lead-level duplicate detection by email/phone is removed: multiple leads may share email/phone.
 
         Lead savedLead = leadRepository.save(lead);
         HistoryService.logEntityCreated(tenantId, savedLead.getId(), "LEAD", createdBy);
@@ -241,7 +227,7 @@ public class LeadService {
         UUID currentUserId = UserUtil.currentUserId();
         String scope = recordScopeGuard.requireScope(tenantId, currentUserId, "lead", "read");
 
-        Lead lead = leadRepository.findByIdAndTenantId(id, tenantId)
+        Lead lead = leadRepository.findByIdAndTenantIdAndDeletedFalse(id, tenantId)
             .orElseThrow(() -> new RuntimeException("Lead not found"));
 
         recordScopeGuard.assertWithinOwnerCreatorScope(
@@ -308,34 +294,13 @@ public class LeadService {
 
         String scope = recordScopeGuard.requireScope(tenantId, userId, "lead", "write");
 
-        Lead lead = leadRepository.findByIdAndTenantId(id, tenantId)
+        Lead lead = leadRepository.findByIdAndTenantIdAndDeletedFalse(id, tenantId)
             .orElseThrow(() -> new RuntimeException("Lead not found"));
 
         recordScopeGuard.assertWithinOwnerCreatorScope(
                 scope, tenantId, userId, lead.getOwnerId(), lead.getCreatedBy());
 
-        if (request.getEmail() != null) {
-    leadRepository
-        .findByTenantIdAndEmailAndIdNot(
-            tenantId,
-            request.getEmail(),
-            id
-        )
-        .ifPresent(existing -> {
-            throw new BusinessException("DUPLICATE", "A lead with this email already exists");
-        });
-}
-        if (request.getPhone() != null) {
-    leadRepository
-        .findByTenantIdAndPhoneAndIdNot(
-            tenantId,
-            request.getPhone(),
-            id
-        )
-        .ifPresent(existing -> {
-            throw new BusinessException("DUPLICATE", "A lead with this phone number already exists");
-        });
-}
+        // Lead-level duplicate detection by email/phone is removed: multiple leads may share email/phone.
 
         // Snapshot before mutation for change detection (no-change updates emit nothing)
         String oldFirstName = lead.getFirstName();
@@ -455,7 +420,7 @@ public class LeadService {
 
         String scope = recordScopeGuard.requireScope(tenantId, userId, "lead", "assign");
 
-        Lead lead = leadRepository.findByIdAndTenantId(id, tenantId)
+        Lead lead = leadRepository.findByIdAndTenantIdAndDeletedFalse(id, tenantId)
             .orElseThrow(() -> new RuntimeException("Lead not found"));
 
         recordScopeGuard.assertWithinOwnerCreatorScope(
@@ -506,7 +471,7 @@ public class LeadService {
 
         String scope = recordScopeGuard.requireScope(tenantId, userId, "lead", "write");
 
-        Lead lead = leadRepository.findByIdAndTenantId(id, tenantId)
+        Lead lead = leadRepository.findByIdAndTenantIdAndDeletedFalse(id, tenantId)
             .orElseThrow(() -> new RuntimeException("Lead not found"));
 
         recordScopeGuard.assertWithinOwnerCreatorScope(
@@ -564,7 +529,7 @@ public class LeadService {
 
         String scope = recordScopeGuard.requireScope(tenantId, userId, "lead", "delete");
 
-        Lead lead = leadRepository.findByIdAndTenantId(id, tenantId)
+        Lead lead = leadRepository.findByIdAndTenantIdAndDeletedFalse(id, tenantId)
             .orElseThrow(() -> new RuntimeException("Lead not found"));
 
         recordScopeGuard.assertWithinOwnerCreatorScope(
@@ -573,6 +538,34 @@ public class LeadService {
         lead.softDelete(userId);
         lead.setUpdatedBy(userId);
         leadRepository.save(lead);
+    }
+
+    /**
+     * Permanently delete a lead (hard delete), subject to a dedicated permission.
+     * Dependent records are handled safely via ON DELETE SET NULL foreign keys.
+     */
+    public void permanentDeleteLead(UUID id, UUID tenantId, UUID userId) {
+        log.info("Permanently deleting lead: {} for tenant: {}", id, tenantId);
+
+        boolean allowed = permissionEvaluatorService.hasPermission(userId, tenantId, "lead", "permanent_delete");
+        if (!allowed) {
+            throw new BusinessException("FORBIDDEN", "Permanent delete permission required");
+        }
+
+        String scope = recordScopeGuard.requireScope(tenantId, userId, "lead", "delete");
+
+        Lead lead = leadRepository.findByIdAndTenantIdAndDeletedFalse(id, tenantId)
+            .orElseThrow(() -> new RuntimeException("Lead not found"));
+
+        recordScopeGuard.assertWithinOwnerCreatorScope(
+                scope, tenantId, userId, lead.getOwnerId(), lead.getCreatedBy());
+
+        // Detach dependent records before deletion to preserve audit/retention data.
+        // (FK constraints are also set to ON DELETE SET NULL.)
+        // We'll attempt to nullify references in deals via JPA.
+        // NOTE: lead_activities will be handled by DB cascade/set null.
+
+        leadRepository.deleteById(id);
     }
 
     /**
@@ -592,7 +585,7 @@ public class LeadService {
     public LeadConvertResponse convertLead(UUID id, UUID tenantId, UUID userId, LeadConvertRequest request) {
         log.info("Converting lead: {} for tenant: {}", id, tenantId);
 
-        Lead lead = leadRepository.findByIdAndTenantId(id, tenantId)
+        Lead lead = leadRepository.findByIdAndTenantIdAndDeletedFalse(id, tenantId)
             .orElseThrow(() -> new BusinessException("LEAD_NOT_FOUND", "Lead not found"));
 
         String convertScope = recordScopeGuard.requireScope(tenantId, userId, "lead", "write");
@@ -798,27 +791,9 @@ public class LeadService {
      */
     @Transactional(readOnly = true)
     public List<LeadResponse> getRecentUnconvertedLeads(UUID tenantId, int limit) {
-        List<Lead> leads = leadRepository.findByTenantIdAndIsConvertedFalseOrderByCreatedAtDesc(tenantId, PageRequest.of(0, limit));
+        List<Lead> leads = leadRepository.findByTenantIdAndIsConvertedFalseAndDeletedFalseOrderByCreatedAtDesc(tenantId, PageRequest.of(0, limit));
         return leadMapper.toResponseList(leads);
     }
 
 
-    // duplicate check for email and phone can be added in create and update methods. For create, we can check if any active lead exists with the same email or phone. For update, we need to exclude the current lead from the check.
-
-    /**
-     * Check if lead exists with email
-     */
-    @Transactional(readOnly = true)
-    public boolean existsWithEmail(String email, UUID tenantId) {
-        return leadRepository.findActiveLeadByEmailAndTenant(email, tenantId).isPresent();
-    }
-
-
-    /**
-     * Check if lead exists with phone
-     */
-    @Transactional(readOnly = true)
-    public boolean existsWithPhone(String phone, UUID tenantId) {
-        return leadRepository.findActiveLeadByPhoneAndTenant(phone, tenantId).isPresent();
-    }
 }

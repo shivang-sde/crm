@@ -326,13 +326,13 @@ class LeadIngestionCustomDataPersistenceIntegrationTest {
 
         Map<String, Object> changedPayload = reportPayload("duplicate." + tenantId + "@example.com");
         changedPayload.put("booking_reference", "BK-CHANGED");
-        LeadIngestionAcceptedResponse duplicateLead = ingressService.receiveDirect(
+        LeadIngestionAcceptedResponse distinctLead = ingressService.receiveDirect(
             config.getPublicKey(), objectMapper.writeValueAsString(changedPayload), new HttpHeaders());
-        assertThat(duplicateLead.getStatus().name()).isEqualTo("DUPLICATE");
-        assertThat(leadIdForEvent(duplicateLead.getEventId())).isEqualTo(leadId);
+        assertThat(distinctLead.getStatus().name()).isEqualTo("PROCESSED");
+        assertThat(leadIdForEvent(distinctLead.getEventId())).isNotEqualTo(leadId);
 
         entityManager.flush();
-        assertThat(countLeadsByEmail("duplicate." + tenantId + "@example.com")).isEqualTo(1);
+        assertThat(countLeadsByEmail("duplicate." + tenantId + "@example.com")).isEqualTo(2);
         assertThat(jdbcTemplate.queryForObject(
             "select count(*) from lead_ingestion_events where ingestion_config_id = ?",
             Integer.class,

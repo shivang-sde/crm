@@ -166,6 +166,25 @@ public class LeadController {
     }
 
     /**
+     * Permanently delete a lead (hard delete)
+     */
+    @DeleteMapping("/{id}/permanent")
+    @Operation(summary = "Permanently delete lead", description = "Permanently delete a lead")
+    public ResponseEntity<ApiResponse<String>> permanentlyDeleteLead(
+            @Parameter(description = "Lead UUID")
+            @PathVariable UUID id) {
+
+        log.info("DELETE /api/v1/leads/{}/permanent - Permanently deleting lead", id);
+
+        UUID tenantId = currentTenantId();
+        UUID userId = currentUserId();
+
+        leadService.permanentDeleteLead(id, tenantId, userId);
+
+        return ResponseEntity.ok(ApiResponse.success("Lead permanently deleted successfully"));
+    }
+
+    /**
      * Assign lead to a user
      */
     @PutMapping("/{id}/assign")
