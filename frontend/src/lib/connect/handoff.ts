@@ -24,6 +24,29 @@ export const CONNECT_URL = trimSlash(
 /** Where Connect's API is served. Production uses the same origin. */
 export const CONNECT_API_URL = `${CONNECT_URL}/api`;
 
+/** Validated Connect origin (protocol + host only). Null when misconfigured. */
+let CONNECT_ORIGIN: string | null = null;
+try {
+  const u = new URL(CONNECT_URL);
+  if (u.protocol === "https:" || u.protocol === "http:") {
+    CONNECT_ORIGIN = u.origin;
+  }
+} catch { /* CONNECT_ORIGIN stays null */ }
+
+/** Resolve a URL only when it is http(s) on the configured Connect origin. */
+export function connectUrlTarget(url: string): string | null {
+  if (!CONNECT_ORIGIN) return null;
+  try {
+    const u = new URL(url);
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.origin !== CONNECT_ORIGIN) {
+      return null;
+    }
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
 export interface ConnectFailure {
   /** Backend code when the server sent one, otherwise a local category. */
   code: string;
@@ -174,8 +197,17 @@ export function describeConnectFailure(err: unknown): ConnectFailure {
  * Throws the original error so the caller can describe it; nothing is logged.
  */
 export async function launchConnectSession(): Promise<void> {
+  if (!CONNECT_ORIGIN) {
+    throw new Error("CONNECT_NOT_CONFIGURED");
+  }
+
   // Open a new tab synchronously from the user click to avoid popup blockers.
-  const newTab = window.open("about:blank", "_blank", "noopener,noreferrer");
+  // We open about:blank and navigate it ourselves after the handoff exchange,
+  // so the handoff token never appears in the URL. noopener/noreferrer are
+  // deliberately omitted: they can prevent the subsequent cross-origin
+  // location.href assignment (leaving the tab stuck on about:blank), and we
+  // own this window so there is no opener-relationship risk.
+  const newTab = window.open("about:blank", "_blank");
   if (!newTab) {
     throw new Error("POPUP_BLOCKED");
   }
@@ -191,8 +223,10 @@ export async function launchConnectSession(): Promise<void> {
       { withCredentials: true, timeout: 20_000, headers: { "Content-Type": "application/json" } },
     );
 
-    // Navigate the already-opened tab; the handoff token never appears in the URL.
-    newTab.location.href = CONNECT_URL;
+    // Navigate the already-opened tab to /chatapp; the handoff token never
+    // appears in the URL. Connect's session cookies (set by the exchange,
+    // sent with withCredentials: true) authenticate the new tab.
+    newTab.location.href = CONNECT_ORIGIN + "/chatapp";
   } catch (e) {
     try { newTab.close(); } catch (_) { /* ignore */ }
     throw e;

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 
 import { MeetingResponse, MeetingStatus, MeetingType } from '@/types/meetings';
+import { connectUrlTarget } from '@/lib/connect/handoff';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -57,6 +58,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Spinner } from '@/components/ui/spinner';
+import { toast } from 'sonner';
 
 const ALL_FILTER_VALUE = 'ALL';
 
@@ -128,6 +130,19 @@ function getStatusBadgeClass(status: MeetingStatus): string {
   };
 
   return statusClasses[status];
+}
+
+/** Open a Connect URL in a new tab, safely. Never leaves the user on a blank tab. */
+function openConnectUrl(url: string): void {
+  const target = connectUrlTarget(url);
+  if (!target) {
+    toast.error("Could not open the meeting link.");
+    return;
+  }
+  const newTab = window.open(target, "_blank");
+  if (!newTab) {
+    toast.error("Popup blocked. Allow popups for this site and try again.");
+  }
 }
 
 function MeetingTypeBadge({ type }: { type?: MeetingType }) {
@@ -412,7 +427,7 @@ export default function MeetingDataTable({
 
                   {meeting.connectJoinUrl && meeting.status !== 'CANCELLED' && (
                     <DropdownMenuItem
-                      onClick={() => window.open(meeting.connectJoinUrl, '_blank', 'noopener,noreferrer')}
+                      onClick={() => openConnectUrl(meeting.connectJoinUrl)}
                     >
                       <VideoIcon className="mr-2 h-4 w-4" />
                       Join

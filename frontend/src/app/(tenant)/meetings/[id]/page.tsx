@@ -15,6 +15,20 @@ import { toast } from 'sonner';
 import { useDeleteMeeting } from '@/lib/hooks/meetings';
 import { useUserLookup } from '@/lib/hooks/useUserLookup';
 import {formatDateTime} from '@/lib/utils';
+import { connectUrlTarget } from '@/lib/connect/handoff';
+
+/** Open a Connect URL in a new tab, safely. Never leaves the user on a blank tab. */
+function openConnectUrl(url: string): void {
+  const target = connectUrlTarget(url);
+  if (!target) {
+    toast.error("Could not open the meeting link.");
+    return;
+  }
+  const newTab = window.open(target, "_blank");
+  if (!newTab) {
+    toast.error("Popup blocked. Allow popups for this site and try again.");
+  }
+}
 
 export default function MeetingDetailPage() {
   const router = useRouter();
@@ -114,7 +128,7 @@ export default function MeetingDetailPage() {
         </div>
         <div className="flex items-center gap-2">
           {canEditMeetings && meeting.connectJoinUrl && meeting.status !== 'CANCELLED' && (
-            <Button onClick={() => window.open(meeting.connectJoinUrl, '_blank', 'noopener,noreferrer')}>
+            <Button onClick={() => openConnectUrl(meeting.connectJoinUrl)}>
               Join meeting
             </Button>
           )}
