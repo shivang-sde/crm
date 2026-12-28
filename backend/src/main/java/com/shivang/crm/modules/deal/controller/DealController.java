@@ -96,6 +96,10 @@ public class DealController {
 
             @Parameter(description = "Expected close date to") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate closeDateTo,
 
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)") @RequestParam(required = false) String sort,
+
+            @Parameter(description = "Sort direction (asc|desc)") @RequestParam(required = false) String direction,
+
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
 
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
@@ -105,8 +109,8 @@ public class DealController {
         UUID tenantId = currentTenantId();
 
         Page<DealResponse> deals = dealService.listDeals(
-                tenantId, stage, accountId, contactId, owner, search, won, lost, closeDateFrom, closeDateTo, page,
-                size);
+                tenantId, stage, accountId, contactId, owner, search, won, lost, closeDateFrom, closeDateTo, sort,
+                direction, page, size);
 
         Map<String, Object> meta = Map.of(
                 "page", deals.getNumber(),
@@ -275,6 +279,8 @@ public class DealController {
     @Operation(summary = "Get deal activities", description = "Get the activity timeline for a specific deal")
     public ResponseEntity<ApiResponse<java.util.List<ActivityResponse>>> getDealActivities(
             @Parameter(description = "Deal UUID") @PathVariable UUID id,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)") @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)") @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
@@ -283,7 +289,8 @@ public class DealController {
         UUID tenantId = currentTenantId();
         // RBAC-7: parent deal must be within the caller's read scope.
         dealService.assertDealAccessible(tenantId, id, "read");
-        Page<ActivityResponse> activities = activityService.getEntityActivities(id, "DEAL", tenantId, page, size);
+        Page<ActivityResponse> activities = activityService.getEntityActivities(
+                id, "DEAL", tenantId, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
                 "page", activities.getNumber(),
@@ -301,6 +308,8 @@ public class DealController {
     @Operation(summary = "Get deal notes", description = "Get notes for a specific deal")
     public ResponseEntity<ApiResponse<java.util.List<EntityNoteResponse>>> getNotes(
             @Parameter(description = "Deal UUID") @PathVariable UUID id,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)") @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)") @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
@@ -308,7 +317,8 @@ public class DealController {
         UUID tenantId = currentTenantId();
         // RBAC-7: parent deal must be within the caller's read scope.
         dealService.assertDealAccessible(tenantId, id, "read");
-        Page<EntityNoteResponse> notes = entityNoteService.getEntityNotes(id, "DEAL", tenantId, page, size);
+        Page<EntityNoteResponse> notes = entityNoteService.getEntityNotes(
+                id, "DEAL", tenantId, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
                 "page", notes.getNumber(),

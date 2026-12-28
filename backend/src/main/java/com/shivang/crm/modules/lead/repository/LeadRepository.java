@@ -44,13 +44,15 @@ public interface LeadRepository extends JpaRepository<Lead, UUID>, JpaSpecificat
     @Query("SELECT COUNT(l) FROM Lead l WHERE l.tenantId = :tenantId AND l.ownerId = :ownerUserId AND l.deleted = false")
     Integer countByOwnerUserIdAndTenant(@Param("ownerUserId") UUID ownerUserId, @Param("tenantId") UUID tenantId);
 
+    @Query("SELECT l FROM Lead l WHERE l.tenantId = :tenantId AND l.isConverted = false AND l.deleted = false ORDER BY l.createdAt DESC, l.id DESC")
     List<Lead> findByTenantIdAndIsConvertedFalseAndDeletedFalseOrderByCreatedAtDesc(
-        UUID tenantId,
+        @Param("tenantId") UUID tenantId,
         Pageable pageable
     );
 
+    @Query("SELECT l FROM Lead l WHERE l.tenantId = :tenantId AND l.isConverted = false ORDER BY l.createdAt DESC, l.id DESC")
     List<Lead> findByTenantIdAndIsConvertedFalseOrderByCreatedAtDesc(
-        UUID tenantId,
+        @Param("tenantId") UUID tenantId,
         Pageable pageable
     );
 

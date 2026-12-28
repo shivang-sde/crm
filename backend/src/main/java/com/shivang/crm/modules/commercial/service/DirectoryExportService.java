@@ -125,7 +125,7 @@ public class DirectoryExportService {
 
         // ---- 6. Fetch records from the materialized snapshot (tenant + snapshot scoped) ----
         Pageable pageRequest = PageRequest.of(pageNumber, effectivePageSize,
-                Sort.by(Sort.Direction.ASC, "exportOrder"));
+                Sort.by(Sort.Order.asc("exportOrder"), Sort.Order.asc("id")));
         Page<SnapshotRecord> snapshotPage = snapshotRecordRepository
                 .findByTenantIdAndSnapshotId(tenantId, snapshotId, pageRequest);
 

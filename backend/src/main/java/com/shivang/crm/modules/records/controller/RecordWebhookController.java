@@ -51,10 +51,13 @@ public class RecordWebhookController {
     public ResponseEntity<ApiResponse<java.util.List<RecordWebhookResponse>>> list(
             @RequestParam(required = false) UUID recordTypeId,
             @RequestParam(required = false) Boolean isActive,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         UUID tenantId = tenantContext.requireTenantId();
-        Page<RecordWebhookResponse> p = webhookService.list(tenantId, recordTypeId, isActive, page, size);
+        Page<RecordWebhookResponse> p = webhookService.list(
+                tenantId, recordTypeId, isActive, sort, direction, page, size);
         Map<String, Object> meta = Map.of("page", p.getNumber(), "size", p.getSize(), "total", p.getTotalElements(), "totalPages", p.getTotalPages());
         return ResponseEntity.ok(ApiResponse.success(p.getContent(), meta));
     }

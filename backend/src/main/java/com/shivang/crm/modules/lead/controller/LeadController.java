@@ -83,6 +83,12 @@ public class LeadController {
             @Parameter(description = "Show converted leads")
             @RequestParam(required = false) Boolean converted,
 
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)")
+            @RequestParam(required = false) String sort,
+
+            @Parameter(description = "Sort direction (asc|desc)")
+            @RequestParam(required = false) String direction,
+
             @Parameter(description = "Page number (0-indexed)")
             @RequestParam(defaultValue = "0") int page,
 
@@ -94,7 +100,7 @@ public class LeadController {
         UUID tenantId = currentTenantId();
 
         Page<LeadResponse> leads = leadService.listLeads(
-            tenantId, status, source, owner, search, converted, page, size
+            tenantId, status, source, owner, search, converted, sort, direction, page, size
         );
 
         Map<String, Object> meta = Map.of(

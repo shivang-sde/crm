@@ -31,6 +31,7 @@ import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.NotFoundException;
 import com.shivang.crm.shared.exception.PermissionDeniedException;
 import com.shivang.crm.shared.service.EntityResolverService;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +41,9 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 @Slf4j
 public class TaskService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "subject", "description", "dueDate", "status", "priority", "completedAt");
 
     private final TaskRepository taskRepository;
     private final PermissionEvaluatorService permissionEvaluatorService;
@@ -156,7 +160,7 @@ public class TaskService {
             spec = spec.and(TaskSpecification.hasOwnershipScope(userScopes));
         }
 
-        Page<Task> taskPage = taskRepository.findAll(spec, pageable);
+        Page<Task> taskPage = taskRepository.findAll(spec, ListSorting.normalize(pageable, SORTABLE_FIELDS));
         return taskPage.map(this::toResponse);
     }
 

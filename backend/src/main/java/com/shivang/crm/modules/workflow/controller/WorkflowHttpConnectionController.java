@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shivang.crm.modules.auth.security.TenantContext;
@@ -44,8 +45,11 @@ public class WorkflowHttpConnectionController {
 
     @GetMapping("/http-connections")
     @PreAuthorize("@rbac.has(authentication, 'workflow', 'read')")
-    public ResponseEntity<ApiResponse<List<HttpConnectionResponse>>> listConnections() {
-        return ResponseEntity.ok(ApiResponse.success(connectionService.list(tenantContext.requireTenantId())));
+    public ResponseEntity<ApiResponse<List<HttpConnectionResponse>>> listConnections(
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction) {
+        return ResponseEntity.ok(ApiResponse.success(
+                connectionService.list(tenantContext.requireTenantId(), sort, direction)));
     }
 
     @GetMapping("/http-connections/{id}")

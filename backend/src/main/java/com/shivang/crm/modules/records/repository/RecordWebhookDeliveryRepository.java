@@ -25,6 +25,6 @@ public interface RecordWebhookDeliveryRepository extends JpaRepository<RecordWeb
 
     Page<RecordWebhookDelivery> findByTenantIdAndWebhookIdAndStatusAndDeletedFalse(UUID tenantId, UUID webhookId, String status, Pageable pageable);
 
-    @Query("SELECT d FROM RecordWebhookDelivery d WHERE d.tenantId = :tenantId AND d.webhookId = :webhookId AND d.deleted = false ORDER BY d.receivedAt DESC")
+    @Query("SELECT d FROM RecordWebhookDelivery d WHERE d.tenantId = :tenantId AND d.webhookId = :webhookId AND d.deleted = false ORDER BY d.receivedAt DESC, d.id DESC")
     Page<RecordWebhookDelivery> findRecentByTenantAndWebhook(@Param("tenantId") UUID tenantId, @Param("webhookId") UUID webhookId, Pageable pageable);
 }

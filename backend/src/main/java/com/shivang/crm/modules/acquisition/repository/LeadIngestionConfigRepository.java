@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.shivang.crm.modules.acquisition.config.LeadIngestionConfig;
@@ -17,7 +19,8 @@ public interface LeadIngestionConfigRepository extends JpaRepository<LeadIngesti
 
     Optional<LeadIngestionConfig> findByPublicKeyAndDeletedFalse(String publicKey);
 
-    List<LeadIngestionConfig> findByTenantIdAndDeletedFalseOrderByCreatedAtDesc(UUID tenantId);
+    @Query("SELECT c FROM LeadIngestionConfig c WHERE c.tenantId = :tenantId AND c.deleted = false ORDER BY c.createdAt DESC, c.id DESC")
+    List<LeadIngestionConfig> findByTenantIdAndDeletedFalseOrderByCreatedAtDesc(@Param("tenantId") UUID tenantId);
 
     boolean existsByPublicKey(String publicKey);
 

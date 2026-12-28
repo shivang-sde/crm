@@ -48,6 +48,7 @@ import com.shivang.crm.modules.entitlement.service.EntitlementProvisioningServic
 import com.shivang.crm.modules.lead.service.EntityHistoryService;
 import com.shivang.crm.modules.rbac.service.PermissionEvaluatorService;
 import com.shivang.crm.shared.event.CanonicalCrmEvent;
+import com.shivang.crm.shared.sort.ListSorting;
 import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.util.UserUtil;
@@ -60,6 +61,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Transactional
 public class DealService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "name", "amount", "expectedCloseDate", "probability", "expectedRevenue", "closedDate", "stageEnteredAt");
 
     private final DealRepository dealRepository;
     private final DealCustomFieldRepository dealCustomFieldRepository;
@@ -234,6 +238,26 @@ public class DealService {
             LocalDate expectedCloseDateTo,
             int page,
             int size) {
+        return listDeals(tenantId, stageId, accountId, contactId, ownerUserId, searchTerm, isWon, isLost,
+                expectedCloseDateFrom, expectedCloseDateTo, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<DealResponse> listDeals(
+            UUID tenantId,
+            UUID stageId,
+            UUID accountId,
+            UUID contactId,
+            UUID ownerUserId,
+            String searchTerm,
+            Boolean isWon,
+            Boolean isLost,
+            LocalDate expectedCloseDateFrom,
+            LocalDate expectedCloseDateTo,
+            String sort,
+            String direction,
+            int page,
+            int size) {
 
         log.info("Listing deals for tenant: {} with filters", tenantId);
 
@@ -262,7 +286,7 @@ public class DealService {
             teamUserIds
         );
 
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         Page<Deal> deals = dealRepository.findAll(spec, pageable);
 
         return deals.map(dealMapper::toResponse);
@@ -909,7 +933,7 @@ public class DealService {
             .and(DealSpecifications.notDeleted())
             .and(DealSpecifications.byAccountId(accountId));
 
-        List<Deal> deals = dealRepository.findAll(spec);
+        List<Deal> deals = dealRepository.findAll(spec, ListSorting.newestFirst());
         return dealMapper.toResponseList(deals);
     }
 
@@ -926,7 +950,7 @@ public class DealService {
             .and(DealSpecifications.byIsWon(false))
             .and(DealSpecifications.byIsLost(false));
 
-        List<Deal> deals = dealRepository.findAll(spec);
+        List<Deal> deals = dealRepository.findAll(spec, ListSorting.newestFirst());
         return dealMapper.toResponseList(deals);
     }
 
@@ -941,7 +965,7 @@ public class DealService {
             .and(DealSpecifications.notDeleted())
             .and(DealSpecifications.byIsWon(true));
 
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(page, size, ListSorting.newestFirst());
         Page<Deal> deals = dealRepository.findAll(spec, pageable);
 
         return deals.map(dealMapper::toResponse);
@@ -958,7 +982,7 @@ public class DealService {
             .and(DealSpecifications.notDeleted())
             .and(DealSpecifications.byIsLost(true));
 
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(page, size, ListSorting.newestFirst());
         Page<Deal> deals = dealRepository.findAll(spec, pageable);
 
         return deals.map(dealMapper::toResponse);

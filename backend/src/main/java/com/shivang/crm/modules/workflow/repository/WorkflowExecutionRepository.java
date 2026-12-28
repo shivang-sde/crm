@@ -65,7 +65,6 @@ public interface WorkflowExecutionRepository extends JpaRepository<WorkflowExecu
           AND (:workflowId IS NULL OR execution.workflow.id = :workflowId)
           AND (:entityType IS NULL OR execution.entityType = :entityType)
           AND (:entityId IS NULL OR execution.entityId = :entityId)
-        ORDER BY execution.createdAt DESC
         """)
     Page<WorkflowExecution> findByTenantIdWithFilters(
         @Param("tenantId") UUID tenantId,

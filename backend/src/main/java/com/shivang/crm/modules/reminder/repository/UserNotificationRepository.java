@@ -20,9 +20,14 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
 
     Optional<UserNotification> findByReminderIdAndUserId(UUID reminderId, UUID userId);
 
-    Page<UserNotification> findByTenantIdAndUserIdOrderByCreatedAtDesc(UUID tenantId, UUID userId, Pageable pageable);
+    // Explicit queries so the Pageable sort (default createdAt DESC, id DESC) drives ordering.
+    @Query("SELECT n FROM UserNotification n WHERE n.tenantId = :tenantId AND n.userId = :userId")
+    Page<UserNotification> findByTenantIdAndUserIdOrderByCreatedAtDesc(
+            @Param("tenantId") UUID tenantId, @Param("userId") UUID userId, Pageable pageable);
 
-    Page<UserNotification> findByTenantIdAndUserIdAndIsReadOrderByCreatedAtDesc(UUID tenantId, UUID userId, Boolean isRead, Pageable pageable);
+    @Query("SELECT n FROM UserNotification n WHERE n.tenantId = :tenantId AND n.userId = :userId AND n.isRead = :isRead")
+    Page<UserNotification> findByTenantIdAndUserIdAndIsReadOrderByCreatedAtDesc(
+            @Param("tenantId") UUID tenantId, @Param("userId") UUID userId, @Param("isRead") Boolean isRead, Pageable pageable);
 
     Optional<UserNotification> findByIdAndTenantIdAndUserId(UUID id, UUID tenantId, UUID userId);
 

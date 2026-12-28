@@ -29,6 +29,7 @@ import com.shivang.crm.modules.rbac.service.PermissionEvaluatorService;
 import com.shivang.crm.shared.event.CanonicalCrmEvent;
 import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import com.shivang.crm.util.UserUtil;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,11 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Transactional
 public class AccountService {
+
+    private static final java.util.Set<String> ACCOUNT_SORTABLE_FIELDS = ListSorting.sortable(
+            "name", "industry", "website", "phone", "email", "annualRevenue", "employeeCount", "country", "state", "city");
+    private static final java.util.Set<String> CONTACT_SORTABLE_FIELDS = ListSorting.sortable(
+            "firstName", "lastName", "email", "phone", "mobile", "jobTitle", "department", "accountId");
 
     private final AccountRepository accountRepository;
     private final AccountMapper accountMapper;
@@ -94,6 +100,11 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public Page<AccountResponse> listAccounts(UUID tenantId, UUID ownerUserId, String search, int page, int size) {
+        return listAccounts(tenantId, ownerUserId, search, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AccountResponse> listAccounts(UUID tenantId, UUID ownerUserId, String search, String sort, String direction, int page, int size) {
         UUID currentUserId = UserUtil.currentUserId();
         String accessScope = permissionEvaluatorService.getAccessScope(currentUserId, tenantId, "account", "read");
         List<UUID> teamUserIds = "TEAM".equals(accessScope)
@@ -108,7 +119,7 @@ public class AccountService {
                 currentUserId,
                 teamUserIds
         );
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, ACCOUNT_SORTABLE_FIELDS);
         return accountRepository.findAll(spec, pageable).map(accountMapper::toResponse);
     }
 
@@ -236,6 +247,11 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public Page<ContactResponse> listContacts(UUID accountId, UUID tenantId, int page, int size) {
+        return listContacts(accountId, tenantId, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ContactResponse> listContacts(UUID accountId, UUID tenantId, String sort, String direction, int page, int size) {
         UUID currentUserId = UserUtil.currentUserId();
         // RBAC-7: nested-resource rule — the parent account must be within the
         // caller's account:read scope before any child contacts are exposed.
@@ -260,7 +276,7 @@ public class AccountService {
                 teamUserIds
         );
 
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, CONTACT_SORTABLE_FIELDS);
         return contactRepository.findAll(spec, pageable)
             .map(contactMapper::toResponse);
     }

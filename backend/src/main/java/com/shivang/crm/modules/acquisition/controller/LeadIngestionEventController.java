@@ -44,13 +44,18 @@ public class LeadIngestionEventController {
             @Parameter(description = "Ingestion config UUID") @PathVariable UUID configId,
             @Parameter(description = "Filter by ingestion event status")
             @RequestParam(required = false) LeadIngestionEventStatus status,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)")
+            @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)")
+            @RequestParam(required = false) String direction,
             @Parameter(description = "Page number (0-indexed)")
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size")
             @RequestParam(defaultValue = "20") int size) {
 
         UUID tenantId = requireTenantId();
-        Page<LeadIngestionEventSummaryResponse> events = leadIngestionEventQueryService.listEvents(tenantId, configId, status, page, size);
+        Page<LeadIngestionEventSummaryResponse> events =
+            leadIngestionEventQueryService.listEvents(tenantId, configId, status, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
             "page", events.getNumber(),

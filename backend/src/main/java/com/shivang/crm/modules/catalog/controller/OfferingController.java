@@ -72,6 +72,8 @@ public class OfferingController {
             @Parameter(description = "Billing type filter") @RequestParam(required = false) BillingType billingType,
             @Parameter(description = "Active filter") @RequestParam(required = false) Boolean active,
             @Parameter(description = "Owner user UUID") @RequestParam(required = false) UUID ownerUserId,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)") @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)") @RequestParam(required = false) String direction,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
         UUID tenantId = currentTenantId();
@@ -83,6 +85,8 @@ public class OfferingController {
                 billingType,
                 active,
                 ownerUserId,
+                sort,
+                direction,
                 page,
                 size);
         Map<String, Object> meta = Map.of(

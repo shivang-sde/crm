@@ -35,4 +35,10 @@ public class FeedbackListParams {
 
     /** Bounded to {@code MAX_PAGE_SIZE} by the service. */
     private int size;
+
+    /** Sort field, optionally with direction (field,asc|desc). */
+    private String sort;
+
+    /** Sort direction (asc|desc). */
+    private String direction;
 }

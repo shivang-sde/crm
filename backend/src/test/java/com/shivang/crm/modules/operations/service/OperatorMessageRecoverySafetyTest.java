@@ -184,10 +184,10 @@ class OperatorMessageRecoverySafetyTest {
         assertExpression("listDeadLetters", READ, Integer.class);
         assertExpression("getDeadLetter", READ, String.class);
         assertExpression("redrive", WRITE, String.class, String.class, jakarta.servlet.http.HttpServletRequest.class);
-        assertExpression("listDeadOutbox", READ, int.class, int.class);
+        assertExpression("listDeadOutbox", READ, String.class, String.class, int.class, int.class);
         assertExpression("getDeadOutbox", READ, UUID.class);
         assertExpression("requeue", WRITE, UUID.class, String.class, jakarta.servlet.http.HttpServletRequest.class);
-        assertExpression("actions", READ, String.class, int.class, int.class);
+        assertExpression("actions", READ, String.class, String.class, String.class, int.class, int.class);
     }
 
     @Test

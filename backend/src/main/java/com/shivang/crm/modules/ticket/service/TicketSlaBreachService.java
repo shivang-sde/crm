@@ -68,7 +68,7 @@ public class TicketSlaBreachService {
         List<Ticket> candidates = ticketRepository.findAll(
                         TicketSpecifications.slaBreachCandidates(now),
                         PageRequest.of(0, SCAN_BATCH_SIZE,
-                                Sort.by(Sort.Direction.ASC, "resolutionDueAt")))
+                                Sort.by(Sort.Order.asc("resolutionDueAt"), Sort.Order.asc("id"))))
                 .getContent();
 
         int breached = 0;

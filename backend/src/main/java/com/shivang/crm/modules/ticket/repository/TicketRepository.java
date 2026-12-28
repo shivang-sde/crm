@@ -52,11 +52,13 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecif
     boolean existsByIdAndTenantIdAndDeletedFalse(UUID id, UUID tenantId);
 
     /** Account-scoped list, ordered newest first. Used by the account detail view. */
+    @Query("SELECT t FROM Ticket t WHERE t.tenantId = :tenantId AND t.accountId = :accountId AND t.deleted = false ORDER BY t.createdAt DESC, t.id DESC")
     List<Ticket> findByTenantIdAndAccountIdAndDeletedFalseOrderByCreatedAtDesc(
-            UUID tenantId, UUID accountId);
+            @Param("tenantId") UUID tenantId, @Param("accountId") UUID accountId);
 
+    @Query("SELECT t FROM Ticket t WHERE t.tenantId = :tenantId AND t.status = :status AND t.deleted = false ORDER BY t.createdAt DESC, t.id DESC")
     List<Ticket> findByTenantIdAndStatusAndDeletedFalseOrderByCreatedAtDesc(
-            UUID tenantId, TicketStatus status);
+            @Param("tenantId") UUID tenantId, @Param("status") TicketStatus status);
 
     /**
      * Atomically transitions {@code sla_breached} from false to true.

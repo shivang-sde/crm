@@ -7,6 +7,8 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.shivang.crm.modules.ticket.entity.TicketMessage;
@@ -50,10 +52,15 @@ public interface TicketMessageRepository extends JpaRepository<TicketMessage, UU
      * {@code TicketMessageService#listMessages}. No unbounded {@code List} overload
      * exists, because a ticket can accumulate an arbitrary number of messages.
      */
+    @Query("SELECT m FROM TicketMessage m WHERE m.tenantId = :tenantId AND m.ticketId = :ticketId AND m.deleted = false")
     Page<TicketMessage> findByTenantIdAndTicketIdAndDeletedFalseOrderByCreatedAtDesc(
-            UUID tenantId, UUID ticketId, Pageable pageable);
+            @Param("tenantId") UUID tenantId,
+            @Param("ticketId") UUID ticketId,
+            Pageable pageable);
 
     /** Author's live messages across the tenant, newest first. */
+    @Query("SELECT m FROM TicketMessage m WHERE m.tenantId = :tenantId AND m.authorUserId = :authorUserId AND m.deleted = false ORDER BY m.createdAt DESC, m.id DESC")
     List<TicketMessage> findByTenantIdAndAuthorUserIdAndDeletedFalseOrderByCreatedAtDesc(
-            UUID tenantId, UUID authorUserId);
+            @Param("tenantId") UUID tenantId,
+            @Param("authorUserId") UUID authorUserId);
 }

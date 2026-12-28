@@ -1,10 +1,10 @@
 package com.shivang.crm.modules.commercial.service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +17,7 @@ import com.shivang.crm.modules.commercial.repository.IntegrationExternalRecordRe
 import com.shivang.crm.modules.contact.repository.ContactRepository;
 import com.shivang.crm.modules.rbac.service.RecordScopeGuard;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 import com.shivang.crm.util.UserUtil;
 
 import lombok.RequiredArgsConstructor;
@@ -33,8 +34,17 @@ public class CommercialDocumentQueryService {
     private final TenantContext tenantContext;
     private final RecordScopeGuard scopeGuard;
 
+    private static final Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "externalType", "externalId", "externalUpdatedAt", "lastSyncedAt");
+
     @Transactional(readOnly = true)
     public Page<CommercialDocumentResponse> list(UUID accountId, UUID contactId, String externalType, int page, int size) {
+        return list(accountId, contactId, externalType, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CommercialDocumentResponse> list(
+            UUID accountId, UUID contactId, String externalType, String sort, String direction, int page, int size) {
         UUID tenantId = tenantContext.requireTenantId();
         UUID userId = UserUtil.currentUserId();
 
@@ -60,7 +70,7 @@ public class CommercialDocumentQueryService {
         // Pagination bounds (follow existing CRM conventions: default 20, cap 100)
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
-        Pageable pageable = PageRequest.of(safePage, safeSize);
+        Pageable pageable = ListSorting.pageRequest(safePage, safeSize, sort, direction, SORTABLE_FIELDS);
 
         Page<IntegrationExternalRecord> pageResult;
         if (accountId != null) {

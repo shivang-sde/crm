@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shivang.crm.modules.auth.security.TenantContext;
@@ -42,9 +43,12 @@ public class DealLineItemController {
     @PreAuthorize("@rbac.has(authentication, 'deal', 'read')")
     @Operation(summary = "List deal line items", description = "List line items for a deal")
     public ResponseEntity<ApiResponse<java.util.List<DealLineItemResponse>>> listLineItems(
-            @Parameter(description = "Deal UUID") @PathVariable UUID dealId) {
+            @Parameter(description = "Deal UUID") @PathVariable UUID dealId,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction) {
         UUID tenantId = currentTenantId();
-        return ResponseEntity.ok(ApiResponse.success(dealLineItemService.listLineItems(tenantId, dealId)));
+        return ResponseEntity.ok(ApiResponse.success(
+                dealLineItemService.listLineItems(tenantId, dealId, sort, direction)));
     }
 
     @GetMapping("/{lineItemId}")

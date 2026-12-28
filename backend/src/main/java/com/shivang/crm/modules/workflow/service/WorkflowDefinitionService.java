@@ -35,6 +35,7 @@ import com.shivang.crm.modules.workflow.repository.WorkflowNodeRepository;
 import com.shivang.crm.modules.workflow.repository.WorkflowRepository;
 import com.shivang.crm.modules.workflow.repository.WorkflowVersionRepository;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 
@@ -58,11 +59,19 @@ public class WorkflowDefinitionService {
             .build()).getId();
     }
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "name", "status");
+
     @Transactional(readOnly = true)
     public Page<Workflow> listWorkflows(UUID tenantId, int page, int size) {
+        return listWorkflows(tenantId, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Workflow> listWorkflows(UUID tenantId, String sort, String direction, int page, int size) {
         return workflowRepository.findByTenantIdAndDeletedFalse(
             tenantId,
-            PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt"))
+            ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS)
         );
     }
 

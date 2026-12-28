@@ -2,10 +2,10 @@ package com.shivang.crm.modules.acquisition.service;
 
 import java.util.UUID;
 
+import java.util.Set;
+
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +17,7 @@ import com.shivang.crm.modules.acquisition.repository.LeadIngestionConfigReposit
 import com.shivang.crm.modules.acquisition.repository.LeadIngestionEventRepository;
 import com.shivang.crm.modules.integration.webhook.HeaderSanitizer;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,9 @@ public class LeadIngestionEventQueryService {
     private final LeadIngestionEventRepository leadIngestionEventRepository;
     private final HeaderSanitizer headerSanitizer;
 
+    private static final Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "status", "failureStage", "attemptCount", "receivedAt", "processedAt", "leadId", "externalEventId");
+
     @Transactional(readOnly = true)
     public Page<LeadIngestionEventSummaryResponse> listEvents(
             UUID tenantId,
@@ -37,9 +41,21 @@ public class LeadIngestionEventQueryService {
             LeadIngestionEventStatus status,
             int page,
             int size) {
+        return listEvents(tenantId, configId, status, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<LeadIngestionEventSummaryResponse> listEvents(
+            UUID tenantId,
+            UUID configId,
+            LeadIngestionEventStatus status,
+            String sort,
+            String direction,
+            int page,
+            int size) {
         ensureConfig(configId, tenantId);
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "receivedAt"));
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         Page<LeadIngestionEvent> events = status == null
             ? leadIngestionEventRepository.findByTenantIdAndIngestionConfigIdAndDeletedFalse(tenantId, configId, pageable)
             : leadIngestionEventRepository.findByTenantIdAndIngestionConfigIdAndStatusAndDeletedFalse(tenantId, configId, status, pageable);

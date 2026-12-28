@@ -23,6 +23,7 @@ import com.shivang.crm.modules.records.repository.RecordWebhookDeliveryRepositor
 import com.shivang.crm.modules.records.repository.RecordWebhookRepository;
 import com.shivang.crm.modules.workflow.repository.WorkflowExecutionRepository;
 import com.shivang.crm.shared.exception.NotFoundException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,12 +38,22 @@ public class RecordWebhookDeliveryQueryService {
     private final CrmRecordRepository recordRepo;
     private final WorkflowExecutionRepository executionRepo;
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "status", "failureStage", "recordId", "responseStatus", "receivedAt");
+
     @Transactional(readOnly = true)
     public Page<RecordWebhookDeliveryResponse> list(UUID tenantId, UUID webhookId, String status, int page, int size) {
+        return list(tenantId, webhookId, status, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<RecordWebhookDeliveryResponse> list(
+            UUID tenantId, UUID webhookId, String status,
+            String sort, String direction, int page, int size) {
         webhookRepo.findByIdAndTenantIdAndDeletedFalse(webhookId, tenantId)
                 .orElseThrow(() -> new NotFoundException("RecordWebhook", webhookId.toString()));
         Page<RecordWebhookDelivery> p;
-        PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "receivedAt"));
+        PageRequest pr = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         if (status != null && !status.isBlank()) {
             p = deliveryRepo.findByTenantIdAndWebhookIdAndStatusAndDeletedFalse(tenantId, webhookId, status.trim().toUpperCase(), pr);
         } else {

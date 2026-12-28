@@ -85,6 +85,10 @@ public class TicketMessageController {
                     + "Allowed on a CLOSED ticket.")
     public ResponseEntity<ApiResponse<List<TicketMessageResponse>>> listMessages(
             @PathVariable UUID ticketId,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)")
+            @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)")
+            @RequestParam(required = false) String direction,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size (max 100)") @RequestParam(defaultValue = "20") int size) {
 
@@ -92,7 +96,7 @@ public class TicketMessageController {
         UUID userId = currentUserId();
 
         Page<TicketMessageResponse> messages =
-                ticketMessageService.listMessages(ticketId, tenantId, userId, page, size);
+                ticketMessageService.listMessages(ticketId, tenantId, userId, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
                 "page", messages.getNumber(),

@@ -27,6 +27,7 @@ import com.shivang.crm.modules.records.repository.RecordMappingProfileRepository
 import com.shivang.crm.modules.records.repository.RecordTypeRepository;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.exception.NotFoundException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -82,15 +83,26 @@ public class RecordMappingProfileService {
         return toResponse(e);
     }
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "recordTypeId", "mappingKey", "name", "description", "mode", "isActive");
+
     @Transactional(readOnly = true)
     public Page<RecordMappingProfileResponse> list(UUID tenantId, UUID recordTypeId, int page, int size) {
+        return list(tenantId, recordTypeId, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<RecordMappingProfileResponse> list(
+            UUID tenantId, UUID recordTypeId, String sort, String direction, int page, int size) {
         Page<RecordMappingProfile> p;
+        org.springframework.data.domain.Pageable pageable =
+                ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         if (recordTypeId != null) {
             recordTypeRepo.findByIdAndTenantIdAndDeletedFalse(recordTypeId, tenantId)
                     .orElseThrow(() -> new NotFoundException("RecordType", recordTypeId.toString()));
-            p = mappingRepo.findByTenantIdAndRecordTypeIdAndDeletedFalse(tenantId, recordTypeId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+            p = mappingRepo.findByTenantIdAndRecordTypeIdAndDeletedFalse(tenantId, recordTypeId, pageable);
         } else {
-            p = mappingRepo.findByTenantIdAndDeletedFalse(tenantId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+            p = mappingRepo.findByTenantIdAndDeletedFalse(tenantId, pageable);
         }
         return p.map(this::toResponse);
     }

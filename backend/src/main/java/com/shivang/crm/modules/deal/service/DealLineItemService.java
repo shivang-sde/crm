@@ -30,6 +30,7 @@ import com.shivang.crm.modules.deal.repository.DealRepository;
 import com.shivang.crm.shared.event.CanonicalCrmEvent;
 import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -82,11 +83,20 @@ public class DealLineItemService {
                 "Line items cannot be modified on a " + category + " deal");
     }
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "itemName", "itemCode", "quantity", "unitPrice", "lineTotal", "serviceStartDate", "serviceEndDate");
+
     @Transactional(readOnly = true)
     public List<DealLineItemResponse> listLineItems(UUID tenantId, UUID dealId) {
+        return listLineItems(tenantId, dealId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DealLineItemResponse> listLineItems(UUID tenantId, UUID dealId, String sort, String direction) {
         ensureDealExists(tenantId, dealId);
         return dealLineItemMapper.toResponseList(
-                dealLineItemRepository.findByTenantIdAndDealIdAndDeletedFalseOrderByCreatedAtAsc(tenantId, dealId));
+                dealLineItemRepository.findByTenantIdAndDealIdAndDeletedFalse(tenantId, dealId,
+                        ListSorting.resolve(sort, direction, SORTABLE_FIELDS)));
     }
 
     @Transactional(readOnly = true)

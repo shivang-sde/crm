@@ -23,7 +23,7 @@ public interface CallOpeningEventRepository extends JpaRepository<CallOpeningEve
       and e.userId = :userId
       and e.deliveryStatus = 'PENDING'
       and e.deleted = false
-    order by e.createdAt asc
+    order by e.createdAt asc, e.id asc
 """)
 List<CallOpeningEvent> findPendingForTenantAndUser(
         @Param("tenantId") UUID tenantId,

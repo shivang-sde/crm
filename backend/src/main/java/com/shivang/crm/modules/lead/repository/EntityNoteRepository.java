@@ -14,7 +14,7 @@ import com.shivang.crm.modules.lead.entity.EntityNote;
 @Repository
 public interface EntityNoteRepository extends JpaRepository<EntityNote, UUID> {
 
-    @Query("SELECT ln FROM EntityNote ln WHERE ln.tenantId = :tenantId AND ln.entityId = :entityId ORDER BY ln.createdAt DESC")
+    @Query("SELECT ln FROM EntityNote ln WHERE ln.tenantId = :tenantId AND ln.entityId = :entityId")
     Page<EntityNote> findByEntityIdAndTenantId(@Param("entityId") UUID entityId, @Param("tenantId") UUID tenantId, Pageable pageable);
 
     @Query("SELECT COUNT(ln) FROM EntityNote ln WHERE ln.tenantId = :tenantId AND ln.entityId = :entityId")

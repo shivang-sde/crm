@@ -17,6 +17,7 @@ import com.shivang.crm.modules.integration.outbound.OutboundHttpResult;
 import com.shivang.crm.modules.integration.outbound.OutboundHttpMethod;
 import com.shivang.crm.modules.integration.service.CredentialEncryptionService;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +38,7 @@ import tools.jackson.databind.ObjectMapper;
 public class WorkflowHttpConnectionService {
 
     private static final Set<String> SUPPORTED_AUTH_TYPES = Set.of("NONE", "API_KEY", "BEARER", "BASIC_AUTH");
+    private static final Set<String> SORTABLE_FIELDS = ListSorting.sortable("name", "authType", "active");
 
     private final OutboundHttpConnectionRepository connectionRepository;
     private final OutboundHttpConnectionCredentialRepository credentialRepository;
@@ -62,7 +64,13 @@ public class WorkflowHttpConnectionService {
 
     @Transactional(readOnly = true)
     public java.util.List<HttpConnectionResponse> list(UUID tenantId) {
-        return connectionRepository.findByTenantIdAndActiveTrueAndDeletedFalseOrderByNameAsc(tenantId).stream()
+        return list(tenantId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<HttpConnectionResponse> list(UUID tenantId, String sort, String direction) {
+        return connectionRepository.findByTenantIdAndActiveTrueAndDeletedFalse(
+                tenantId, ListSorting.resolve(sort, direction, SORTABLE_FIELDS)).stream()
             .map(WorkflowHttpConnectionService::toResponse)
             .toList();
     }

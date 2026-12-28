@@ -51,6 +51,12 @@ public class LeadEntityController {
             @Parameter(description = "Lead UUID")
             @PathVariable UUID leadId,
 
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)")
+            @RequestParam(required = false) String sort,
+
+            @Parameter(description = "Sort direction (asc|desc)")
+            @RequestParam(required = false) String direction,
+
             @Parameter(description = "Page number (0-indexed)")
             @RequestParam(defaultValue = "0") int page,
 
@@ -64,7 +70,8 @@ public class LeadEntityController {
         // RBAC-7: parent lead must be within the caller's read scope.
         leadService.assertLeadAccessible(tenantId, leadId, "read");
 
-        Page<EntityHistoryResponse> activities = entityHistoryService.getLeadHistories(leadId, tenantId, page, size);
+        Page<EntityHistoryResponse> activities = entityHistoryService.getLeadHistories(
+                leadId, tenantId, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
             "page", activities.getNumber(),
@@ -85,6 +92,12 @@ public class LeadEntityController {
             @PathVariable UUID leadId,
 
 
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)")
+            @RequestParam(required = false) String sort,
+
+            @Parameter(description = "Sort direction (asc|desc)")
+            @RequestParam(required = false) String direction,
+
             @Parameter(description = "Page number (0-indexed)")
             @RequestParam(defaultValue = "0") int page,
 
@@ -98,7 +111,8 @@ public class LeadEntityController {
         // RBAC-7: parent lead must be within the caller's read scope.
         leadService.assertLeadAccessible(tenantId, leadId, "read");
 
-        Page<EntityNoteResponse> notes = entityNoteService.getEntityNotes(leadId, "LEAD", tenantId, page, size);
+        Page<EntityNoteResponse> notes = entityNoteService.getEntityNotes(
+                leadId, "LEAD", tenantId, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
             "page", notes.getNumber(),

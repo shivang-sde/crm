@@ -76,10 +76,12 @@ public class WorkflowDefinitionController {
     @GetMapping
     @PreAuthorize("@rbac.has(authentication, 'workflow', 'read')")
     public ResponseEntity<ApiResponse<List<WorkflowResponse>>> listWorkflows(
+        @RequestParam(required = false) String sort,
+        @RequestParam(required = false) String direction,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
-        Page<Workflow> workflows = workflowDefinitionService.listWorkflows(tenant(), page, size);
+        Page<Workflow> workflows = workflowDefinitionService.listWorkflows(tenant(), sort, direction, page, size);
         Map<UUID, UUID> activeVersionsByWorkflow = workflowDefinitionService.getActiveVersionIds(tenant());
         List<WorkflowResponse> response = workflows.getContent().stream()
             .map(workflow -> toWorkflowResponse(workflow, activeVersionsByWorkflow.get(workflow.getId())))
@@ -254,11 +256,13 @@ public class WorkflowDefinitionController {
         @RequestParam(required = false) UUID workflowId,
         @RequestParam(required = false) String entityType,
         @RequestParam(required = false) UUID entityId,
+        @RequestParam(required = false) String sort,
+        @RequestParam(required = false) String direction,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
         Page<WorkflowExecution> executions = workflowExecutionQueryService.list(
-            tenant(), status, workflowId, entityType, entityId, page, size
+            tenant(), status, workflowId, entityType, entityId, sort, direction, page, size
         );
         java.util.Map<String, Object> meta = java.util.Map.of(
             "page", executions.getNumber(),

@@ -105,6 +105,8 @@ public class FeedbackController {
             @Parameter(description = "Filter by canonical customer") @RequestParam(required = false) UUID accountId,
             @Parameter(description = "Filter by correlated ticket") @RequestParam(required = false) UUID ticketId,
             @Parameter(description = "Filter by feedback type") @RequestParam(required = false) FeedbackType type,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)") @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)") @RequestParam(required = false) String direction,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size (max 100)") @RequestParam(defaultValue = "20") int size) {
 
@@ -114,6 +116,8 @@ public class FeedbackController {
                 .accountId(accountId)
                 .ticketId(ticketId)
                 .type(type)
+                .sort(sort)
+                .direction(direction)
                 .page(page)
                 .size(size)
                 .build();

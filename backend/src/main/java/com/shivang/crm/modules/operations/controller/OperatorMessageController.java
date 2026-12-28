@@ -129,10 +129,12 @@ public class OperatorMessageController {
     @Operation(summary = "List terminal outbox events",
             description = "Paginated. Tenant callers see only their own tenant's events; platform operators see all.")
     public ResponseEntity<ApiResponse<List<OutboxDeadEventView>>> listDeadOutbox(
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
-        Page<OutboxDeadEventView> result = outboxDeadEventService.listDead(page, size);
+        Page<OutboxDeadEventView> result = outboxDeadEventService.listDead(page, size, sort, direction);
         return ResponseEntity.ok(ApiResponse.success(result.getContent(), pageMeta(result, page, size)));
     }
 
@@ -167,12 +169,14 @@ public class OperatorMessageController {
                     + "never a message body or event payload.")
     public ResponseEntity<ApiResponse<List<OperatorActionView>>> actions(
             @RequestParam(required = false) String actionType,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
         OperatorActionType type = parseActionType(actionType);
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 200)));
-        Page<OperatorActionRecord> records = auditService.history(type, scope.tenantId(), pageable);
+        Page<OperatorActionRecord> records = auditService.history(type, scope.tenantId(),
+                sort, direction, Math.max(0, page), Math.max(1, Math.min(size, 200)));
         return ResponseEntity.ok(ApiResponse.success(records.getContent().stream()
                 .map(this::toView)
                 .toList(), pageMeta(records, page, size)));

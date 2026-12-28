@@ -57,10 +57,12 @@ public class RecordMappingProfileController {
     @Operation(summary = "List mapping profiles")
     public ResponseEntity<ApiResponse<java.util.List<RecordMappingProfileResponse>>> list(
             @RequestParam(required = false) UUID recordTypeId,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         UUID tenantId = tenantContext.requireTenantId();
-        Page<RecordMappingProfileResponse> p = mappingService.list(tenantId, recordTypeId, page, size);
+        Page<RecordMappingProfileResponse> p = mappingService.list(tenantId, recordTypeId, sort, direction, page, size);
         Map<String, Object> meta = Map.of("page", p.getNumber(), "size", p.getSize(), "total", p.getTotalElements(), "totalPages", p.getTotalPages());
         return ResponseEntity.ok(ApiResponse.success(p.getContent(), meta));
     }

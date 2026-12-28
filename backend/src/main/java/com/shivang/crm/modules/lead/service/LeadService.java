@@ -46,6 +46,7 @@ import com.shivang.crm.modules.rbac.service.PermissionEvaluatorService;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.event.CanonicalCrmEvent;
 import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
+import com.shivang.crm.shared.sort.ListSorting;
 import com.shivang.crm.util.UserUtil;
 
 import lombok.RequiredArgsConstructor;
@@ -56,6 +57,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Transactional(noRollbackFor = {com.shivang.crm.shared.exception.BusinessException.class})
 public class LeadService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "firstName", "lastName", "email", "phone", "company", "score", "convertedAt", "lastContactedAt");
 
     private final LeadRepository leadRepository;
     private final LeadStatusRepository leadStatusRepository;
@@ -249,6 +253,21 @@ public class LeadService {
             Boolean isConverted,
             int page,
             int size) {
+        return listLeads(tenantId, statusId, sourceId, ownerUserId, searchTerm, isConverted, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<LeadResponse> listLeads(
+            UUID tenantId,
+            UUID statusId,
+            UUID sourceId,
+            UUID ownerUserId,
+            String searchTerm,
+            Boolean isConverted,
+            String sort,
+            String direction,
+            int page,
+            int size) {
 
         log.info("Listing leads for tenant: {} with filters", tenantId);
 
@@ -278,7 +297,7 @@ public class LeadService {
                 teamUserIds
         );
 
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         Page<Lead> leads = leadRepository.findAll(spec, pageable);
 
         return leads.map(leadMapper::toResponse);

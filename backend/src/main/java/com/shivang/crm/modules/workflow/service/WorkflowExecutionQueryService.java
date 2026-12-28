@@ -15,6 +15,7 @@ import com.shivang.crm.modules.workflow.entity.WorkflowNodeExecution;
 import com.shivang.crm.modules.workflow.repository.WorkflowExecutionRepository;
 import com.shivang.crm.modules.workflow.repository.WorkflowNodeExecutionRepository;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +25,9 @@ public class WorkflowExecutionQueryService {
 
     private final WorkflowExecutionRepository workflowExecutionRepository;
     private final WorkflowNodeExecutionRepository workflowNodeExecutionRepository;
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "status", "entityType", "entityId", "eventType", "startedAt", "completedAt");
 
     @Transactional(readOnly = true)
     public Page<WorkflowExecution> list(
@@ -35,7 +39,22 @@ public class WorkflowExecutionQueryService {
         int page,
         int size
     ) {
-        Pageable pageable = PageRequest.of(page, size);
+        return list(tenantId, status, workflowId, entityType, entityId, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<WorkflowExecution> list(
+        UUID tenantId,
+        WorkflowExecutionStatus status,
+        UUID workflowId,
+        String entityType,
+        UUID entityId,
+        String sort,
+        String direction,
+        int page,
+        int size
+    ) {
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         return workflowExecutionRepository.findByTenantIdWithFilters(tenantId, status, workflowId, entityType, entityId, pageable);
     }
 

@@ -18,6 +18,7 @@ import com.shivang.crm.shared.event.OutboxEventRepository;
 import com.shivang.crm.shared.event.OutboxEventStatus;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.exception.NotFoundException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,11 +55,19 @@ public class OutboxDeadEventService {
     private final OperatorScopeResolver scope;
     private final OperatorToolsProperties properties;
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "eventId", "eventName", "status", "attempts", "deadAt");
+
     /** Terminal events, paginated, scoped to the caller. */
     @Transactional(readOnly = true)
     public Page<OutboxDeadEventView> listDead(int page, int size) {
+        return listDead(page, size, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OutboxDeadEventView> listDead(int page, int size, String sort, String direction) {
         requireEnabled();
-        Pageable pageable = pageable(page, size);
+        Pageable pageable = pageable(page, size, sort, direction);
 
         Page<OutboxEvent> rows = scope.isPlatformScope()
                 ? outboxEventRepository.findDeadPlatformWide(pageable)
@@ -200,10 +209,10 @@ public class OutboxDeadEventService {
                 .failureReason(reason);
     }
 
-    private Pageable pageable(int page, int size) {
+    private Pageable pageable(int page, int size, String sort, String direction) {
         int max = properties.getOutbox().getMaxPageSize();
         int resolvedSize = size <= 0 ? properties.getOutbox().getPageSize() : Math.min(size, max);
-        return org.springframework.data.domain.PageRequest.of(Math.max(0, page), Math.max(1, resolvedSize));
+        return ListSorting.pageRequest(Math.max(0, page), Math.max(1, resolvedSize), sort, direction, SORTABLE_FIELDS);
     }
 
     private void requireEnabled() {

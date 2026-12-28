@@ -47,12 +47,24 @@ public class ActivityController {
     public ResponseEntity<Page<ActivityResponse>> getUnifiedActivities(
         @RequestParam String entityType,
         @RequestParam UUID entityId,
+        @RequestParam(required = false) String sort,
+        @RequestParam(required = false) String direction,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
         UUID tenantId = tenantContext.getTenantId();
         activityAccessGuard.requireEntityReadable(tenantId, entityType, entityId, "read");
 
+        return ResponseEntity.ok(
+            activityService.getEntityActivities(entityId, entityType, tenantId, sort, direction, page, size));
+    }
+
+    // Compatibility overload for direct callers; Spring uses the annotated method.
+    public ResponseEntity<Page<ActivityResponse>> getUnifiedActivities(
+        String entityType, UUID entityId, int page, int size
+    ) {
+        UUID tenantId = tenantContext.getTenantId();
+        activityAccessGuard.requireEntityReadable(tenantId, entityType, entityId, "read");
         return ResponseEntity.ok(
             activityService.getEntityActivities(entityId, entityType, tenantId, page, size));
     }
@@ -62,14 +74,32 @@ public class ActivityController {
     public ResponseEntity<Page<ActivityResponse>> getEntityActivities(
         @PathVariable String entityType,
         @PathVariable UUID entityId,
+        @RequestParam(required = false) String sort,
+        @RequestParam(required = false) String direction,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
+    ) {
+        return getEntityActivitiesInternal(entityType, entityId, sort, direction, page, size);
+    }
+
+    // Compatibility overload for direct callers; Spring uses the annotated method.
+    public ResponseEntity<Page<ActivityResponse>> getEntityActivities(
+        String entityType, UUID entityId, int page, int size
+    ) {
+        UUID tenantId = tenantContext.getTenantId();
+        activityAccessGuard.requireEntityReadable(tenantId, entityType, entityId, "read");
+        return ResponseEntity.ok(
+            activityService.getEntityActivities(entityId, entityType, tenantId, page, size));
+    }
+
+    private ResponseEntity<Page<ActivityResponse>> getEntityActivitiesInternal(
+        String entityType, UUID entityId, String sort, String direction, int page, int size
     ) {
         UUID tenantId = tenantContext.getTenantId();
         activityAccessGuard.requireEntityReadable(tenantId, entityType, entityId, "read");
 
         return ResponseEntity.ok(
-            activityService.getEntityActivities(entityId, entityType, tenantId, page, size));
+            activityService.getEntityActivities(entityId, entityType, tenantId, sort, direction, page, size));
     }
 
     @GetMapping("/{entityType}/{entityId}/recent")

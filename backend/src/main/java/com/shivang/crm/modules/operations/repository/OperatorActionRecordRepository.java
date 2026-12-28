@@ -28,12 +28,12 @@ public interface OperatorActionRecordRepository extends JpaRepository<OperatorAc
     boolean existsByActionTypeAndTargetIdAndResultAndDeletedFalse(
             OperatorActionType actionType, String targetId, OperatorActionResult result);
 
+    // No static ORDER BY: the Pageable sort drives ordering.
     @Query("""
         SELECT a FROM OperatorActionRecord a
          WHERE a.actionType = :actionType
            AND a.tenantId = :tenantId
            AND a.deleted = false
-         ORDER BY a.createdAt DESC
         """)
     Page<OperatorActionRecord> findHistoryForTenant(@Param("actionType") OperatorActionType actionType,
             @Param("tenantId") UUID tenantId, Pageable pageable);
@@ -42,7 +42,6 @@ public interface OperatorActionRecordRepository extends JpaRepository<OperatorAc
         SELECT a FROM OperatorActionRecord a
          WHERE a.actionType = :actionType
            AND a.deleted = false
-         ORDER BY a.createdAt DESC
         """)
     Page<OperatorActionRecord> findHistoryPlatformWide(@Param("actionType") OperatorActionType actionType,
             Pageable pageable);

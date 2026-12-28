@@ -14,6 +14,7 @@ import com.shivang.crm.modules.reminder.dto.UnreadNotificationCountResponse;
 import com.shivang.crm.modules.reminder.mapper.NotificationMapper;
 import com.shivang.crm.modules.reminder.repository.UserNotificationRepository;
 import com.shivang.crm.shared.exception.NotFoundException;
+import com.shivang.crm.shared.sort.ListSorting;
 import com.shivang.crm.modules.reminder.entity.UserNotification;
 
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,9 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "isRead", "notificationType", "readAt");
 
     private final UserNotificationRepository notificationRepository;
     private final NotificationMapper notificationMapper;
@@ -31,9 +35,10 @@ public class NotificationService {
         UUID tenantId = tenantContext.getTenantId();
         UUID userId = tenantContext.getUserId();
 
+        Pageable sorted = ListSorting.normalize(pageable, SORTABLE_FIELDS);
         return (read == null
-            ? notificationRepository.findByTenantIdAndUserIdOrderByCreatedAtDesc(tenantId, userId, pageable)
-            : notificationRepository.findByTenantIdAndUserIdAndIsReadOrderByCreatedAtDesc(tenantId, userId, read, pageable))
+            ? notificationRepository.findByTenantIdAndUserIdOrderByCreatedAtDesc(tenantId, userId, sorted)
+            : notificationRepository.findByTenantIdAndUserIdAndIsReadOrderByCreatedAtDesc(tenantId, userId, read, sorted))
             .map(notificationMapper::toResponse);
     }
 

@@ -46,6 +46,8 @@ public class CustomerEntitlementController {
             @RequestParam(required = false) String endDateFrom,
             @RequestParam(required = false) String endDateTo,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         UUID tenantId = currentTenantId();
@@ -60,6 +62,8 @@ public class CustomerEntitlementController {
                 endDateFrom == null ? null : java.time.LocalDate.parse(endDateFrom),
                 endDateTo == null ? null : java.time.LocalDate.parse(endDateTo),
                 search,
+                sort,
+                direction,
                 page,
                 size);
         Map<String, Object> meta = Map.of(

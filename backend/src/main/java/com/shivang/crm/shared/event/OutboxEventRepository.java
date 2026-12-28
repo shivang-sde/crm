@@ -136,7 +136,6 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
          WHERE o.status = com.shivang.crm.shared.event.OutboxEventStatus.DEAD
            AND o.deleted = false
            AND o.tenantId = :tenantId
-         ORDER BY o.deadAt DESC NULLS LAST, o.createdAt DESC
         """)
     Page<OutboxEvent> findDeadForTenant(@Param("tenantId") UUID tenantId, Pageable pageable);
 
@@ -145,7 +144,6 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
         SELECT o FROM OutboxEvent o
          WHERE o.status = com.shivang.crm.shared.event.OutboxEventStatus.DEAD
            AND o.deleted = false
-         ORDER BY o.deadAt DESC NULLS LAST, o.createdAt DESC
         """)
     Page<OutboxEvent> findDeadPlatformWide(Pageable pageable);
 

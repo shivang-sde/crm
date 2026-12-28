@@ -29,6 +29,7 @@ import com.shivang.crm.modules.records.repository.RecordTypeRepository;
 import com.shivang.crm.modules.records.repository.RecordWebhookRepository;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.exception.NotFoundException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -101,10 +102,20 @@ public class RecordWebhookService {
         return toResponse(e);
     }
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "name", "webhookKey", "recordTypeId", "mappingProfileId", "isActive", "authMode");
+
     @Transactional(readOnly = true)
     public Page<RecordWebhookResponse> list(UUID tenantId, UUID recordTypeId, Boolean isActive, int page, int size) {
+        return list(tenantId, recordTypeId, isActive, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<RecordWebhookResponse> list(
+            UUID tenantId, UUID recordTypeId, Boolean isActive,
+            String sort, String direction, int page, int size) {
         Page<RecordWebhook> p;
-        PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        PageRequest pr = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         if (recordTypeId != null) {
             recordTypeRepo.findByIdAndTenantIdAndDeletedFalse(recordTypeId, tenantId)
                     .orElseThrow(() -> new NotFoundException("RecordType", recordTypeId.toString()));

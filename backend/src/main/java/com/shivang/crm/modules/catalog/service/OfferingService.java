@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import com.shivang.crm.shared.sort.ListSorting;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -120,9 +121,20 @@ public class OfferingService {
         return toResponse(offering);
     }
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "name", "code", "offeringType", "billingType", "billingInterval", "defaultPrice", "active");
+
     @Transactional(readOnly = true)
     public Page<OfferingResponse> listOfferings(UUID tenantId, UUID userId, String search, OfferingType offeringType,
             BillingType billingType, Boolean active, UUID ownerUserId, int page, int size) {
+        return listOfferings(tenantId, userId, search, offeringType, billingType, active, ownerUserId,
+                null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OfferingResponse> listOfferings(UUID tenantId, UUID userId, String search, OfferingType offeringType,
+            BillingType billingType, Boolean active, UUID ownerUserId,
+            String sort, String direction, int page, int size) {
         String accessScope = recordScopeGuard.requireScope(tenantId, userId, "offering", "read");
         List<UUID> teamUserIds = "TEAM".equals(accessScope)
                 ? userRepository.findTeamUserIdsByManagerAndTenant(tenantId, userId)
@@ -130,7 +142,7 @@ public class OfferingService {
         Specification<Offering> spec = OfferingSpecifications.buildSpecification(
                 tenantId, search, offeringType, billingType, active, ownerUserId,
                 accessScope, userId, teamUserIds);
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         return offeringRepository.findAll(spec, pageable).map(this::toResponse);
     }
 

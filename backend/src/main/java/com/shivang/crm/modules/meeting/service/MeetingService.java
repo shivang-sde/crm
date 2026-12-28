@@ -33,6 +33,7 @@ import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.NotFoundException;
 import com.shivang.crm.shared.exception.PermissionDeniedException;
 import com.shivang.crm.shared.service.EntityResolverService;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +43,9 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 @Slf4j
 public class MeetingService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "subject", "meetingType", "startTime", "endTime", "status", "location");
 
     private final MeetingRepository meetingRepository;
     private final PermissionEvaluatorService permissionEvaluatorService;
@@ -177,7 +181,7 @@ public class MeetingService {
             spec = spec.and(MeetingSpecifications.hasOwnerOrAssignedToOrCreatedBy(tenantContext.getUserId()));
         }
 
-        Page<Meeting> meetingPage = meetingRepository.findAll(spec, pageable);
+        Page<Meeting> meetingPage = meetingRepository.findAll(spec, ListSorting.normalize(pageable, SORTABLE_FIELDS));
         return meetingPage.map(this::toResponse);
     }
 

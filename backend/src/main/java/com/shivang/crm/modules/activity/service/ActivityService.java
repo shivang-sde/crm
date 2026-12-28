@@ -15,6 +15,7 @@ import com.shivang.crm.modules.activity.dto.ActivityResponse;
 import com.shivang.crm.modules.activity.entity.Activity;
 import com.shivang.crm.modules.activity.mapper.ActivityMapper;
 import com.shivang.crm.modules.activity.repository.ActivityRepository;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Transactional
 public class ActivityService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "entityType", "entityId", "activityType", "description", "performedBy");
 
     private final ActivityRepository activityRepository;
     private final ActivityMapper activityMapper;
@@ -126,8 +130,20 @@ public class ActivityService {
             UUID tenantId,
             int page,
             int size) {
+        return getEntityActivities(entityId, entityType, tenantId, null, null, page, size);
+    }
 
-        Pageable pageable = PageRequest.of(page, size);
+    @Transactional(readOnly = true)
+    public Page<ActivityResponse> getEntityActivities(
+            UUID entityId,
+            String entityType,
+            UUID tenantId,
+            String sort,
+            String direction,
+            int page,
+            int size) {
+
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
 
         return activityRepository
                 .findByEntityTypeAndEntityIdAndTenantIdOrderByCreatedAtDesc(

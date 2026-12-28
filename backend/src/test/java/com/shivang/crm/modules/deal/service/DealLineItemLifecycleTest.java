@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -265,11 +266,72 @@ class DealLineItemLifecycleTest {
     @Test
     void closedDealStillAllowsReadingLineItems() {
         dealInCategory(RecordCategory.CLOSED_WON);
-        when(lineItemRepository.findByTenantIdAndDealIdAndDeletedFalseOrderByCreatedAtAsc(tenantId, dealId))
+        when(lineItemRepository.findByTenantIdAndDealIdAndDeletedFalse(
+                eq(tenantId), eq(dealId), any(org.springframework.data.domain.Sort.class)))
                 .thenReturn(List.of());
         when(lineItemMapper.toResponseList(any())).thenReturn(List.of());
 
         assertThatNoException().isThrownBy(() -> service.listLineItems(tenantId, dealId));
+    }
+
+    @Test
+    void listLineItemsDefaultsToNewestFirstWithIdTiebreaker() {
+        dealInCategory(RecordCategory.OPEN);
+        when(lineItemRepository.findByTenantIdAndDealIdAndDeletedFalse(
+                eq(tenantId), eq(dealId), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of());
+        when(lineItemMapper.toResponseList(any())).thenReturn(List.of());
+
+        service.listLineItems(tenantId, dealId);
+
+        var captor = ArgumentCaptor.forClass(org.springframework.data.domain.Sort.class);
+        verify(lineItemRepository).findByTenantIdAndDealIdAndDeletedFalse(
+                eq(tenantId), eq(dealId), captor.capture());
+        var sort = captor.getValue();
+        assertThat(sort.getOrderFor("createdAt").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
+        assertThat(sort.getOrderFor("id").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
+    }
+
+    @Test
+    void listLineItemsHonorsExplicitSort() {
+        dealInCategory(RecordCategory.OPEN);
+        when(lineItemRepository.findByTenantIdAndDealIdAndDeletedFalse(
+                eq(tenantId), eq(dealId), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of());
+        when(lineItemMapper.toResponseList(any())).thenReturn(List.of());
+
+        service.listLineItems(tenantId, dealId, "itemName", "asc");
+
+        var captor = ArgumentCaptor.forClass(org.springframework.data.domain.Sort.class);
+        verify(lineItemRepository).findByTenantIdAndDealIdAndDeletedFalse(
+                eq(tenantId), eq(dealId), captor.capture());
+        var sort = captor.getValue();
+        assertThat(sort.getOrderFor("itemName").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.ASC);
+        assertThat(sort.getOrderFor("id").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
+    }
+
+    @Test
+    void listLineItemsInvalidFieldFallsBackToNewestFirst() {
+        dealInCategory(RecordCategory.OPEN);
+        when(lineItemRepository.findByTenantIdAndDealIdAndDeletedFalse(
+                eq(tenantId), eq(dealId), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of());
+        when(lineItemMapper.toResponseList(any())).thenReturn(List.of());
+
+        service.listLineItems(tenantId, dealId, "nonexistentField", "asc");
+
+        var captor = ArgumentCaptor.forClass(org.springframework.data.domain.Sort.class);
+        verify(lineItemRepository).findByTenantIdAndDealIdAndDeletedFalse(
+                eq(tenantId), eq(dealId), captor.capture());
+        var sort = captor.getValue();
+        assertThat(sort.getOrderFor("createdAt").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
+        assertThat(sort.getOrderFor("id").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
     }
 
     // --- a deleted deal cannot bypass the rule ---

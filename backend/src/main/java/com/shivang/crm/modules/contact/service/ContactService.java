@@ -24,6 +24,7 @@ import com.shivang.crm.modules.rbac.service.PermissionEvaluatorService;
 import com.shivang.crm.shared.event.CanonicalCrmEvent;
 import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import com.shivang.crm.util.UserUtil;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Transactional
 public class ContactService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "firstName", "lastName", "email", "phone", "mobile", "jobTitle", "department", "accountId");
 
     private final ContactRepository contactRepository;
     private final com.shivang.crm.modules.rbac.service.RecordScopeGuard recordScopeGuard;
@@ -96,6 +100,11 @@ public class ContactService {
 
     @Transactional(readOnly = true)
     public Page<ContactResponse> listContacts(UUID tenantId, UUID ownerUserId, String search, int page, int size) {
+        return listContacts(tenantId, ownerUserId, search, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ContactResponse> listContacts(UUID tenantId, UUID ownerUserId, String search, String sort, String direction, int page, int size) {
         UUID currentUserId = UserUtil.currentUserId();
         String accessScope = permissionEvaluatorService.getAccessScope(currentUserId, tenantId, "contact", "read");
         List<UUID> teamUserIds = "TEAM".equals(accessScope)
@@ -111,7 +120,7 @@ public class ContactService {
                 currentUserId,
                 teamUserIds
         );
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         return contactRepository.findAll(spec, pageable).map(contactMapper::toResponse);
     }
 

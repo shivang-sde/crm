@@ -34,6 +34,7 @@ import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.NotFoundException;
 import com.shivang.crm.shared.exception.PermissionDeniedException;
 import com.shivang.crm.shared.service.EntityResolverService;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +44,9 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 @Slf4j
 public class CallService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "subject", "callType", "phoneNumber", "startTime", "endTime", "durationMinutes", "status", "followUpAt");
 
     private final CallRepository callRepository;
     private final PermissionEvaluatorService permissionEvaluatorService;
@@ -160,7 +164,7 @@ public class CallService {
             spec = spec.and(CallSpecifications.hasOwnerOrAssignedTo(currentUserId));
         }
 
-        Page<Call> callPage = callRepository.findAll(spec, pageable);
+        Page<Call> callPage = callRepository.findAll(spec, ListSorting.normalize(pageable, SORTABLE_FIELDS));
         return callPage.map(this::toResponse);
     }
 

@@ -29,6 +29,7 @@ import com.shivang.crm.shared.event.CanonicalCrmEvent;
 import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.service.CustomerRelationshipValidator;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -144,11 +145,26 @@ public class TicketMessageService {
 
     // ================= Read =================
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "body", "visibility", "authorUserId");
+
     @Transactional(readOnly = true)
     public Page<TicketMessageResponse> listMessages(
             UUID ticketId,
             UUID tenantId,
             UUID userId,
+            int page,
+            int size) {
+        return listMessages(ticketId, tenantId, userId, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TicketMessageResponse> listMessages(
+            UUID ticketId,
+            UUID tenantId,
+            UUID userId,
+            String sort,
+            String direction,
             int page,
             int size) {
 
@@ -157,8 +173,8 @@ public class TicketMessageService {
 
         int safePage = Math.max(0, page);
         int safeSize = Math.min(MAX_PAGE_SIZE, Math.max(1, size == 0 ? DEFAULT_PAGE_SIZE : size));
-        Pageable pageable = PageRequest.of(
-                safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Sort order = ListSorting.resolve(sort, direction, SORTABLE_FIELDS);
+        Pageable pageable = PageRequest.of(safePage, safeSize, order);
 
         return ticketMessageRepository
                 .findByTenantIdAndTicketIdAndDeletedFalseOrderByCreatedAtDesc(tenantId, ticketId, pageable)

@@ -36,6 +36,7 @@ import com.shivang.crm.shared.event.CanonicalCrmEvent;
 import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.service.CustomerRelationshipValidator;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -74,6 +75,8 @@ public class TicketService {
      */
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "subject", "status", "resolvedAt", "closedAt", "responseDueAt", "resolutionDueAt");
 
     private final TicketRepository ticketRepository;
     private final TicketMapper ticketMapper;
@@ -194,13 +197,27 @@ public class TicketService {
             String search,
             int page,
             int size) {
+        return listTickets(tenantId, accountId, status, search, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TicketResponse> listTickets(
+            UUID tenantId,
+            UUID accountId,
+            TicketStatus status,
+            String search,
+            String sort,
+            String direction,
+            int page,
+            int size) {
 
         UUID currentUserId = UserUtil.currentUserId();
         String readScope = recordScopeGuard.requireScope(tenantId, currentUserId, "ticket", "read");
 
         int safePage = Math.max(0, page);
         int safeSize = Math.min(MAX_PAGE_SIZE, Math.max(1, size == 0 ? DEFAULT_PAGE_SIZE : size));
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Sort order = ListSorting.resolve(sort, direction, SORTABLE_FIELDS);
+        Pageable pageable = PageRequest.of(safePage, safeSize, order);
 
         List<UUID> teamUserIds = "TEAM".equals(readScope)
                 ? recordScopeGuard.teamMemberIds(tenantId, currentUserId)

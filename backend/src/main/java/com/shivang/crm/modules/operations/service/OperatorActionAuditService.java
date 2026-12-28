@@ -13,6 +13,7 @@ import com.shivang.crm.modules.operations.enums.OperatorActionResult;
 import com.shivang.crm.modules.operations.enums.OperatorActionType;
 import com.shivang.crm.modules.operations.repository.OperatorActionRecordRepository;
 import com.shivang.crm.shared.resilience.InfrastructureMetrics;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +35,8 @@ import lombok.extern.slf4j.Slf4j;
 public class OperatorActionAuditService {
 
     private static final int MAX_FAILURE_REASON = 500;
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "actionType", "targetId", "tenantId", "operatorUserId", "operatorRole", "requestId", "result");
 
     private final OperatorActionRecordRepository repository;
     private final InfrastructureMetrics metrics;
@@ -103,9 +106,17 @@ public class OperatorActionAuditService {
 
     @Transactional(readOnly = true)
     public Page<OperatorActionRecord> history(OperatorActionType actionType, UUID tenantId, Pageable pageable) {
+        Pageable normalized = ListSorting.normalize(pageable, SORTABLE_FIELDS);
         return tenantId == null
-                ? repository.findHistoryPlatformWide(actionType, pageable)
-                : repository.findHistoryForTenant(actionType, tenantId, pageable);
+                ? repository.findHistoryPlatformWide(actionType, normalized)
+                : repository.findHistoryForTenant(actionType, tenantId, normalized);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OperatorActionRecord> history(OperatorActionType actionType, UUID tenantId,
+            String sort, String direction, int page, int size) {
+        return history(actionType, tenantId,
+                ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS));
     }
 
     @Transactional(readOnly = true)

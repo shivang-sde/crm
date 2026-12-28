@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,6 +17,8 @@ import com.shivang.crm.modules.deal.entity.DealLineItem;
 public interface DealLineItemRepository extends JpaRepository<DealLineItem, UUID> {
 
     List<DealLineItem> findByTenantIdAndDealIdAndDeletedFalseOrderByCreatedAtAsc(UUID tenantId, UUID dealId);
+
+    List<DealLineItem> findByTenantIdAndDealIdAndDeletedFalse(UUID tenantId, UUID dealId, Sort sort);
 
     Optional<DealLineItem> findByIdAndTenantIdAndDealIdAndDeletedFalse(UUID id, UUID tenantId, UUID dealId);
 

@@ -42,8 +42,15 @@ public interface FeedbackRequestRepository extends JpaRepository<FeedbackRequest
             @Param("tenantId") UUID tenantId,
             @Param("ticketId") UUID ticketId);
 
+    @Query("""
+            SELECT r FROM FeedbackRequest r
+            WHERE r.tenantId = :tenantId
+              AND r.ticketId = :ticketId
+              AND r.deleted = false
+            ORDER BY r.createdAt DESC, r.id DESC
+            """)
     List<FeedbackRequest> findByTenantIdAndTicketIdAndDeletedFalseOrderByCreatedAtDesc(
-            UUID tenantId, UUID ticketId);
+            @Param("tenantId") UUID tenantId, @Param("ticketId") UUID ticketId);
 
     @Query("""
             SELECT r FROM FeedbackRequest r
@@ -53,7 +60,7 @@ public interface FeedbackRequestRepository extends JpaRepository<FeedbackRequest
               AND r.submittedAt IS NULL
               AND r.revokedAt IS NULL
               AND r.expiresAt > :now
-            ORDER BY r.createdAt DESC
+            ORDER BY r.createdAt DESC, r.id DESC
             """)
     List<FeedbackRequest> findLivePending(
             @Param("tenantId") UUID tenantId,

@@ -20,6 +20,7 @@ import com.shivang.crm.modules.lead.repository.EntityNoteRepository;
 import com.shivang.crm.modules.lead.repository.LeadRepository;
 import com.shivang.crm.modules.activity.service.ActivityService;
 import com.shivang.crm.shared.exception.BusinessException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Transactional
 public class EntityNoteService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "entityType", "entityId", "note", "createdBy");
 
     private final EntityNoteRepository entityNoteRepository;
     private final LeadRepository leadRepository;
@@ -69,9 +73,16 @@ public class EntityNoteService {
      */
     @Transactional(readOnly = true)
     public Page<EntityNoteResponse> getEntityNotes(UUID entityId,  String entityType, UUID tenantId, int page, int size) {
+        return getEntityNotes(entityId, entityType, tenantId, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EntityNoteResponse> getEntityNotes(
+            UUID entityId, String entityType, UUID tenantId,
+            String sort, String direction, int page, int size) {
         log.info("Fetching notes for entity: {} of type {} for tenant: {}", entityId, entityType, tenantId);
 
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         Page<EntityNote> notes = entityNoteRepository.findByEntityIdAndEntityTypeAndTenantId(entityId, entityType, tenantId, pageable);
 
         return notes.map(entityNoteMapper::toResponse);

@@ -64,8 +64,9 @@ public class RecordTypeService {
 
     @Transactional(readOnly = true)
     public Page<RecordTypeResponse> list(UUID tenantId, int page, int size) {
+        // Semantic order: record types are a name-sorted reference list.
         Page<RecordType> p = recordTypeRepository.findByTenantIdAndDeletedFalse(tenantId,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "name")));
+                PageRequest.of(page, size, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"))));
         return p.map(recordTypeMapper::toResponse);
     }
 

@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.shivang.crm.modules.form.entity.Form;
@@ -16,9 +18,13 @@ public interface FormRepository extends JpaRepository<Form, UUID> {
 
     Optional<Form> findByPublicKeyAndDeletedFalse(String publicKey);
 
-    List<Form> findByTenantIdAndDeletedFalseOrderByUpdatedAtDesc(UUID tenantId);
+    @Query("SELECT f FROM Form f WHERE f.tenantId = :tenantId AND f.deleted = false ORDER BY f.createdAt DESC, f.id DESC")
+    List<Form> findByTenantIdAndDeletedFalseOrderByUpdatedAtDesc(@Param("tenantId") UUID tenantId);
 
-    List<Form> findByTenantIdAndStatusAndDeletedFalseOrderByUpdatedAtDesc(UUID tenantId, com.shivang.crm.modules.form.entity.FormStatus status);
+    @Query("SELECT f FROM Form f WHERE f.tenantId = :tenantId AND f.status = :status AND f.deleted = false ORDER BY f.createdAt DESC, f.id DESC")
+    List<Form> findByTenantIdAndStatusAndDeletedFalseOrderByUpdatedAtDesc(
+            @Param("tenantId") UUID tenantId,
+            @Param("status") com.shivang.crm.modules.form.entity.FormStatus status);
 
     boolean existsByPublicKey(String publicKey);
 

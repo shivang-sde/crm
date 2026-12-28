@@ -475,4 +475,75 @@ class FeedbackServiceTest {
 
         verify(recordScopeGuard).teamMemberIds(eq(tenantId), any(UUID.class));
     }
+
+    // ================= List ordering =================
+
+    @Test
+    void listDefaultsToNewestFirstWithIdTiebreaker() {
+        var params = com.shivang.crm.modules.feedback.dto.FeedbackListParams.builder().build();
+        when(recordScopeGuard.requireScope(eq(tenantId), any(UUID.class), eq("feedback"), eq("read")))
+                .thenReturn("ALL");
+        org.springframework.data.domain.Page<Feedback> page =
+                new org.springframework.data.domain.PageImpl<>(java.util.List.of());
+        when(feedbackRepository.findAll(
+                org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Feedback>>any(),
+                org.mockito.ArgumentMatchers.<org.springframework.data.domain.Pageable>any()))
+                .thenReturn(page);
+
+        service.list(tenantId, params);
+
+        var captor = ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(feedbackRepository).findAll(org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Feedback>>any(), captor.capture());
+        var sort = captor.getValue().getSort();
+        assertThat(sort.getOrderFor("createdAt").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
+        assertThat(sort.getOrderFor("id").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
+    }
+
+    @Test
+    void listHonorsExplicitAscendingSort() {
+        var params = com.shivang.crm.modules.feedback.dto.FeedbackListParams.builder()
+                .sort("type").direction("asc").build();
+        when(recordScopeGuard.requireScope(eq(tenantId), any(UUID.class), eq("feedback"), eq("read")))
+                .thenReturn("ALL");
+        org.springframework.data.domain.Page<Feedback> page =
+                new org.springframework.data.domain.PageImpl<>(java.util.List.of());
+        when(feedbackRepository.findAll(
+                org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Feedback>>any(),
+                org.mockito.ArgumentMatchers.<org.springframework.data.domain.Pageable>any()))
+                .thenReturn(page);
+
+        service.list(tenantId, params);
+
+        var captor = ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(feedbackRepository).findAll(org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Feedback>>any(), captor.capture());
+        var sort = captor.getValue().getSort();
+        assertThat(sort.getOrderFor("type").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.ASC);
+        assertThat(sort.getOrderFor("id").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
+    }
+
+    @Test
+    void listInvalidFieldFallsBackToNewestFirst() {
+        var params = com.shivang.crm.modules.feedback.dto.FeedbackListParams.builder()
+                .sort("nonexistentField").build();
+        when(recordScopeGuard.requireScope(eq(tenantId), any(UUID.class), eq("feedback"), eq("read")))
+                .thenReturn("ALL");
+        org.springframework.data.domain.Page<Feedback> page =
+                new org.springframework.data.domain.PageImpl<>(java.util.List.of());
+        when(feedbackRepository.findAll(
+                org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Feedback>>any(),
+                org.mockito.ArgumentMatchers.<org.springframework.data.domain.Pageable>any()))
+                .thenReturn(page);
+
+        service.list(tenantId, params);
+
+        var captor = ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(feedbackRepository).findAll(org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Feedback>>any(), captor.capture());
+        var sort = captor.getValue().getSort();
+        assertThat(sort.getOrderFor("createdAt").getDirection())
+                .isEqualTo(org.springframework.data.domain.Sort.Direction.DESC);
+    }
 }

@@ -105,20 +105,36 @@ public class CrmRecordService {
                 normalizedSearch = trimmed;
             }
         }
-        // normalize sort
-       String sortField = "created_at";
-if (sort != null) {
-    String s = sort.trim();
-    if ("createdAt".equalsIgnoreCase(s) || "created_at".equalsIgnoreCase(s)) sortField = "created_at";
-    else if ("updatedAt".equalsIgnoreCase(s) || "updated_at".equalsIgnoreCase(s)) sortField = "updated_at";
-    else if ("id".equalsIgnoreCase(s)) sortField = "id";
-}
-        Sort.Direction dir = "asc".equalsIgnoreCase(direction != null ? direction.trim() : "") 
-        ? Sort.Direction.ASC : Sort.Direction.DESC;
+        // normalize sort (native columns; only base columns are sortable)
+        String sortField = null;
+        String effectiveDirection = direction;
+        if (sort != null && !sort.isBlank()) {
+            String s = sort.trim();
+            int comma = s.indexOf(',');
+            if (comma >= 0) {
+                if (effectiveDirection == null || effectiveDirection.isBlank()) {
+                    effectiveDirection = s.substring(comma + 1).trim();
+                }
+                s = s.substring(0, comma).trim();
+            }
+            if ("createdAt".equalsIgnoreCase(s) || "created_at".equalsIgnoreCase(s)) sortField = "created_at";
+            else if ("updatedAt".equalsIgnoreCase(s) || "updated_at".equalsIgnoreCase(s)) sortField = "updated_at";
+            else if ("id".equalsIgnoreCase(s)) sortField = "id";
+        }
+        Sort.Direction dir = "asc".equalsIgnoreCase(effectiveDirection != null ? effectiveDirection.trim() : "")
+                ? Sort.Direction.ASC : Sort.Direction.DESC;
+        Sort sortSpec;
+        if (sortField == null) {
+            sortSpec = Sort.by(Sort.Order.desc("created_at"), Sort.Order.desc("id"));
+        } else if ("id".equals(sortField)) {
+            sortSpec = Sort.by(new Sort.Order(dir, "id"));
+        } else {
+            sortSpec = Sort.by(new Sort.Order(dir, sortField), Sort.Order.desc("id"));
+        }
         // clamp pagination
         int safePage = Math.max(0, page);
         int safeSize = Math.min(50, Math.max(1, size));
-        PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(dir, sortField));
+        PageRequest pageable = PageRequest.of(safePage, safeSize, sortSpec);
         Page<CrmRecord> p = crmRecordRepository.search(tenantId, recordTypeId, normalizedSearch, pageable);
         return p.map(rec -> {
             RecordType rt = recordTypeRepository.findByIdAndTenantIdAndDeletedFalse(rec.getRecordTypeId(), tenantId).orElse(null);

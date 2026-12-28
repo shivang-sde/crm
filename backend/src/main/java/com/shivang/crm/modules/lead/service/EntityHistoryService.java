@@ -15,6 +15,7 @@ import com.shivang.crm.modules.lead.dto.EntityHistoryResponse;
 import com.shivang.crm.modules.lead.entity.EntityHistory;
 import com.shivang.crm.modules.lead.mapper.EntityHistoryMapper;
 import com.shivang.crm.modules.lead.repository.EntityHistoryRepository;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Transactional
 public class EntityHistoryService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "entityType", "entityId", "eventType", "description", "performedBy");
 
     private final EntityHistoryRepository entityHistoryRepository;
     private final EntityHistoryMapper entityHistoryMapper;
@@ -118,7 +122,13 @@ public class EntityHistoryService {
      */
     @Transactional(readOnly = true)
     public Page<EntityHistoryResponse> getLeadHistories(UUID entityId, UUID tenantId, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
+        return getLeadHistories(entityId, tenantId, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EntityHistoryResponse> getLeadHistories(
+            UUID entityId, UUID tenantId, String sort, String direction, int page, int size) {
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         Page<EntityHistory> activities = entityHistoryRepository.findByEntityIdAndTenant(entityId, tenantId, pageable);
         return activities.map(entityHistoryMapper::toResponse);
     }
@@ -132,8 +142,19 @@ public class EntityHistoryService {
             String eventType,
              int page,
              int size) {
+        return getLeadHistoriesByType(tenantId, eventType, null, null, page, size);
+    }
 
-        Pageable pageable = PageRequest.of(page, size);
+    @Transactional(readOnly = true)
+    public Page<EntityHistoryResponse> getLeadHistoriesByType(
+            UUID tenantId,
+            String eventType,
+            String sort,
+            String direction,
+            int page,
+            int size) {
+
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         Page<EntityHistory> activities = entityHistoryRepository
             .findByEventTypeAndTenant(eventType, tenantId, pageable);
 

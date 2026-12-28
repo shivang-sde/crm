@@ -21,14 +21,15 @@ public interface IntegrationExternalRecordRepository extends JpaRepository<Integ
     boolean existsByTenantIdAndExternalTypeAndExternalId(
             UUID tenantId, String externalType, String externalId);
 
-    @Query("SELECT r FROM IntegrationExternalRecord r WHERE r.tenantId = :tenantId AND r.accountId = :accountId AND r.externalType IN :types ORDER BY r.externalUpdatedAt DESC NULLS LAST, r.id DESC")
+    // No static ORDER BY: the Pageable sort drives ordering (default createdAt DESC, id DESC).
+    @Query("SELECT r FROM IntegrationExternalRecord r WHERE r.tenantId = :tenantId AND r.accountId = :accountId AND r.externalType IN :types")
     Page<IntegrationExternalRecord> findByTenantAndAccountAndTypes(
             @Param("tenantId") UUID tenantId,
             @Param("accountId") UUID accountId,
             @Param("types") java.util.List<String> types,
             Pageable pageable);
 
-    @Query("SELECT r FROM IntegrationExternalRecord r WHERE r.tenantId = :tenantId AND r.contactId = :contactId AND r.externalType IN :types ORDER BY r.externalUpdatedAt DESC NULLS LAST, r.id DESC")
+    @Query("SELECT r FROM IntegrationExternalRecord r WHERE r.tenantId = :tenantId AND r.contactId = :contactId AND r.externalType IN :types")
     Page<IntegrationExternalRecord> findByTenantAndContactAndTypes(
             @Param("tenantId") UUID tenantId,
             @Param("contactId") UUID contactId,

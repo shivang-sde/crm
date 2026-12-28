@@ -27,6 +27,7 @@ import com.shivang.crm.modules.user.dto.response.UserResponse;
 import com.shivang.crm.modules.user.mapper.UserManagementMapper;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.exception.ResourceNotFoundException;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +37,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Transactional
 public class UserManagementService {
+
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "email", "firstName", "lastName", "isActive", "lastLoginAt");
 
     private final UserRepository userRepository;
     private final UserRoleRepository userRoleRepository;
@@ -53,6 +57,7 @@ public class UserManagementService {
             Pageable pageable) {
 
         Page<User> users;
+        Pageable sorted = ListSorting.normalize(pageable, SORTABLE_FIELDS);
 
         log.info("Current User={}", currentUserId);
         log.info("Role={}", role);
@@ -60,37 +65,35 @@ public class UserManagementService {
         if ("SUPERADMIN".equals(role)) {
 
             users = search == null || search.isBlank()
-                    ? userRepository.findAllByDeletedFalse(pageable)
-                    : userRepository.searchAllAndDeletedFalse(search, pageable);
+                    ? userRepository.findAllByDeletedFalse(sorted)
+                    : userRepository.searchAllAndDeletedFalse(search, sorted);
 
         } else if ("RESELLER".equals(role)) {
 
             users = search == null || search.isBlank()
                     ? userRepository.findByResellerIdAndDeletedFalse(
                             currentUserId,
-                            pageable)
+                            sorted)
                     : userRepository.findByResellerIdAndSearchAndDeletedFalse(
                             currentUserId,
                             search,
-                            pageable);
+                            sorted);
 
         } else {
 
 
             if (!tenantContext.hasTenant()) {
-                return Page.empty(pageable);
+                return Page.empty(sorted);
             }
-
-        
 
             users = search == null || search.isBlank()
                     ? userRepository.findByTenantIdAndDeletedFalse(
                             tenantContext.getTenantId(),
-                            pageable)
+                            sorted)
                     : userRepository.findByTenantIdAndEmailContainingIgnoreCaseAndDeletedFalse(
                             tenantContext.getTenantId(),
                             search,
-                            pageable);
+                            sorted);
         }
 
         return users.map(this::toUserResponse);

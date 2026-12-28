@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -30,6 +30,7 @@ import com.shivang.crm.shared.event.CanonicalCrmEvent;
 import com.shivang.crm.shared.event.CanonicalCrmEventPublisher;
 import com.shivang.crm.shared.exception.BusinessException;
 import com.shivang.crm.shared.service.CustomerRelationshipValidator;
+import com.shivang.crm.shared.sort.ListSorting;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -70,6 +71,8 @@ public class FeedbackService {
     /** Matches the repository's existing list-endpoint bounds. */
     static final int DEFAULT_PAGE_SIZE = 20;
     static final int MAX_PAGE_SIZE = 100;
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "type", "score", "source", "accountId", "contactId", "ticketId");
 
     private final FeedbackRepository feedbackRepository;
     private final FeedbackIdentityResolver identityResolver;
@@ -282,10 +285,12 @@ public class FeedbackService {
             spec = spec.and(FeedbackSpecifications.byType(params.getType()));
         }
 
-        PageRequest pageable = PageRequest.of(
+        Pageable pageable = ListSorting.pageRequest(
                 Math.max(0, params.getPage()),
                 boundedSize(params.getSize()),
-                FeedbackSpecifications.newestFirst());
+                params.getSort(),
+                params.getDirection(),
+                SORTABLE_FIELDS);
 
         return feedbackRepository.findAll(spec, pageable).map(feedbackMapper::toResponse);
     }

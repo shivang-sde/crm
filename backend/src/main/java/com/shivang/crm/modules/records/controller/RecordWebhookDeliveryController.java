@@ -35,13 +35,16 @@ public class RecordWebhookDeliveryController {
     public ResponseEntity<ApiResponse<java.util.List<RecordWebhookDeliveryResponse>>> list(
             @PathVariable UUID webhookId,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         UUID tenantId = tenantContext.requireTenantId();
         // Clamp size 1..100
         int clampedSize = Math.max(1, Math.min(size, 100));
         int clampedPage = Math.max(0, page);
-        Page<RecordWebhookDeliveryResponse> p = queryService.list(tenantId, webhookId, status, clampedPage, clampedSize);
+        Page<RecordWebhookDeliveryResponse> p = queryService.list(
+                tenantId, webhookId, status, sort, direction, clampedPage, clampedSize);
         Map<String, Object> meta = Map.of("page", p.getNumber(), "size", p.getSize(), "total", p.getTotalElements(), "totalPages", p.getTotalPages());
         return ResponseEntity.ok(ApiResponse.success(p.getContent(), meta));
     }

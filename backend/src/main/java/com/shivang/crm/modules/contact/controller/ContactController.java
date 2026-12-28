@@ -64,12 +64,14 @@ public class ContactController {
     public ResponseEntity<ApiResponse<java.util.List<ContactResponse>>> listContacts(
             @Parameter(description = "Search term") @RequestParam(required = false) String search,
             @Parameter(description = "Owner user UUID") @RequestParam(required = false) UUID owner,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)") @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)") @RequestParam(required = false) String direction,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
 
         log.info("GET /api/v1/contacts - Listing contacts");
         UUID tenantId = currentTenantId();
-        Page<ContactResponse> contacts = contactService.listContacts(tenantId, owner, search, page, size);
+        Page<ContactResponse> contacts = contactService.listContacts(tenantId, owner, search, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
             "page", contacts.getNumber(),
@@ -129,6 +131,8 @@ public class ContactController {
     @Operation(summary = "Get contact activities", description = "Get activities for a specific contact")
     public ResponseEntity<ApiResponse<java.util.List<ActivityResponse>>> getActivities(
             @PathVariable UUID id,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
@@ -136,7 +140,8 @@ public class ContactController {
         UUID tenantId = currentTenantId();
         // RBAC-7 / L3.0-P3: parent Contact must be within the caller's read scope.
         contactService.assertContactAccessible(tenantId, id, "read");
-        Page<ActivityResponse> activities = activityService.getEntityActivities(id, "CONTACT", tenantId, page, size);
+        Page<ActivityResponse> activities = activityService.getEntityActivities(
+                id, "CONTACT", tenantId, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
             "page", activities.getNumber(),
@@ -148,10 +153,28 @@ public class ContactController {
         return ResponseEntity.ok(ApiResponse.success(activities.getContent(), meta));
     }
 
+    // Compatibility overload for direct callers; Spring uses the annotated method.
+    public ResponseEntity<ApiResponse<java.util.List<ActivityResponse>>> getActivities(
+            UUID id, int page, int size) {
+        log.info("GET /api/v1/contacts/{}/activities - Getting activities", id);
+        UUID tenantId = currentTenantId();
+        contactService.assertContactAccessible(tenantId, id, "read");
+        Page<ActivityResponse> activities = activityService.getEntityActivities(id, "CONTACT", tenantId, page, size);
+        Map<String, Object> meta = Map.of(
+            "page", activities.getNumber(),
+            "size", activities.getSize(),
+            "total", activities.getTotalElements(),
+            "totalPages", activities.getTotalPages()
+        );
+        return ResponseEntity.ok(ApiResponse.success(activities.getContent(), meta));
+    }
+
     @GetMapping("/{id}/notes")
     @Operation(summary = "Get contact notes", description = "Get notes for a specific contact")
     public ResponseEntity<ApiResponse<java.util.List<com.shivang.crm.modules.lead.dto.EntityNoteResponse>>> getNotes(
             @PathVariable UUID id,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
@@ -159,7 +182,8 @@ public class ContactController {
         UUID tenantId = currentTenantId();
         // RBAC-7 / L3.0-P3: parent Contact must be within the caller's read scope.
         contactService.assertContactAccessible(tenantId, id, "read");
-        Page<com.shivang.crm.modules.lead.dto.EntityNoteResponse> notes = entityNoteService.getEntityNotes(id, "CONTACT", tenantId, page, size);
+        Page<com.shivang.crm.modules.lead.dto.EntityNoteResponse> notes = entityNoteService.getEntityNotes(
+                id, "CONTACT", tenantId, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
             "page", notes.getNumber(),
@@ -168,6 +192,23 @@ public class ContactController {
             "totalPages", notes.getTotalPages()
         );
 
+        return ResponseEntity.ok(ApiResponse.success(notes.getContent(), meta));
+    }
+
+    // Compatibility overload for direct callers; Spring uses the annotated method.
+    public ResponseEntity<ApiResponse<java.util.List<com.shivang.crm.modules.lead.dto.EntityNoteResponse>>> getNotes(
+            UUID id, int page, int size) {
+        log.info("GET /api/v1/contacts/{}/notes - Getting notes", id);
+        UUID tenantId = currentTenantId();
+        contactService.assertContactAccessible(tenantId, id, "read");
+        Page<com.shivang.crm.modules.lead.dto.EntityNoteResponse> notes =
+                entityNoteService.getEntityNotes(id, "CONTACT", tenantId, page, size);
+        Map<String, Object> meta = Map.of(
+            "page", notes.getNumber(),
+            "size", notes.getSize(),
+            "total", notes.getTotalElements(),
+            "totalPages", notes.getTotalPages()
+        );
         return ResponseEntity.ok(ApiResponse.success(notes.getContent(), meta));
     }
 

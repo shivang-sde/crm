@@ -89,12 +89,17 @@ public class TicketController {
             @Parameter(description = "Filter by status") @RequestParam(required = false) TicketStatus status,
             @Parameter(description = "Search term matched against the subject")
             @RequestParam(required = false) String search,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)")
+            @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)")
+            @RequestParam(required = false) String direction,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size (max 100)") @RequestParam(defaultValue = "20") int size) {
 
         UUID tenantId = currentTenantId();
 
-        Page<TicketResponse> tickets = ticketService.listTickets(tenantId, accountId, status, search, page, size);
+        Page<TicketResponse> tickets = ticketService.listTickets(
+                tenantId, accountId, status, search, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
                 "page", tickets.getNumber(),
@@ -198,6 +203,10 @@ public class TicketController {
                     + "Visible only to callers who can read the ticket itself.")
     public ResponseEntity<ApiResponse<List<ActivityResponse>>> getTicketActivities(
             @PathVariable UUID id,
+            @Parameter(description = "Sort field, optionally with direction (field,asc|desc)")
+            @RequestParam(required = false) String sort,
+            @Parameter(description = "Sort direction (asc|desc)")
+            @RequestParam(required = false) String direction,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size (max 100)") @RequestParam(defaultValue = "20") int size) {
 
@@ -205,7 +214,7 @@ public class TicketController {
         UUID userId = currentUserId();
 
         Page<ActivityResponse> activities =
-                ticketTimelineService.getTicketTimeline(id, tenantId, userId, page, size);
+                ticketTimelineService.getTicketTimeline(id, tenantId, userId, sort, direction, page, size);
 
         Map<String, Object> meta = Map.of(
                 "page", activities.getNumber(),

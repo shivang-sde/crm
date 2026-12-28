@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import com.shivang.crm.shared.sort.ListSorting;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -75,6 +76,9 @@ public class CustomerEntitlementService {
         return toResponse(entitlement);
     }
 
+    private static final java.util.Set<String> SORTABLE_FIELDS = ListSorting.sortable(
+            "name", "code", "status", "startDate", "endDate", "renewable", "renewalDueDate");
+
     @Transactional(readOnly = true)
     public Page<CustomerEntitlementResponse> list(
             UUID tenantId,
@@ -89,10 +93,30 @@ public class CustomerEntitlementService {
             String search,
             int page,
             int size) {
+        return list(tenantId, accountId, contactId, offeringId, status, ownerUserId, renewable,
+                endDateFrom, endDateTo, search, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CustomerEntitlementResponse> list(
+            UUID tenantId,
+            UUID accountId,
+            UUID contactId,
+            UUID offeringId,
+            EntitlementStatus status,
+            UUID ownerUserId,
+            Boolean renewable,
+            LocalDate endDateFrom,
+            LocalDate endDateTo,
+            String search,
+            String sort,
+            String direction,
+            int page,
+            int size) {
         Specification<CustomerEntitlement> spec = CustomerEntitlementSpecifications.buildSpecification(
                 tenantId, accountId, contactId, offeringId, status, ownerUserId, renewable, endDateFrom, endDateTo, search);
         spec = andScopeFilter(spec, tenantId, "entitlement", "read");
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = ListSorting.pageRequest(page, size, sort, direction, SORTABLE_FIELDS);
         return entitlementRepository.findAll(spec, pageable).map(this::toResponse);
     }
 
@@ -110,7 +134,9 @@ public class CustomerEntitlementService {
         Specification<CustomerEntitlement> spec = CustomerEntitlementSpecifications.buildUpcomingRenewalSpecification(
                 tenantId, accountId, ownerUserId, status, today, windowEnd);
         spec = andScopeFilter(spec, tenantId, "entitlement", "read");
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "endDate"));
+        // Semantic order: renewals due soonest first, with id tiebreaker.
+        Pageable pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Order.asc("endDate"), Sort.Order.asc("id")));
         return entitlementRepository.findAll(spec, pageable).map(entitlement -> toUpcomingRenewalResponse(entitlement, today));
     }
 
