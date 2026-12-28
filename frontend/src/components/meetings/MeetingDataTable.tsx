@@ -427,7 +427,11 @@ export default function MeetingDataTable({
 
                   {meeting.connectJoinUrl && meeting.status !== 'CANCELLED' && (
                     <DropdownMenuItem
-                      onClick={() => openConnectUrl(meeting.connectJoinUrl)}
+                      onClick={() => {
+                        const joinUrl = meeting.connectJoinUrl;
+                        if (!joinUrl) return;
+                        openConnectUrl(joinUrl);
+                      }}
                     >
                       <VideoIcon className="mr-2 h-4 w-4" />
                       Join

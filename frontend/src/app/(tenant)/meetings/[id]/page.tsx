@@ -128,7 +128,11 @@ export default function MeetingDetailPage() {
         </div>
         <div className="flex items-center gap-2">
           {canEditMeetings && meeting.connectJoinUrl && meeting.status !== 'CANCELLED' && (
-            <Button onClick={() => openConnectUrl(meeting.connectJoinUrl)}>
+            <Button onClick={() => {
+              const joinUrl = meeting.connectJoinUrl;
+              if (!joinUrl) return;
+              openConnectUrl(joinUrl);
+            }}>
               Join meeting
             </Button>
           )}
