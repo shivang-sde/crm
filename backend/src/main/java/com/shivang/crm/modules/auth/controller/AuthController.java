@@ -14,6 +14,7 @@ import com.shivang.crm.modules.auth.dto.request.LoginRequest;
 import com.shivang.crm.modules.auth.dto.request.RegisterRequest;
 import com.shivang.crm.modules.auth.dto.response.AuthResponse;
 import com.shivang.crm.modules.auth.service.AuthService;
+import com.shivang.crm.modules.connect.CrmConnectDesktopController;
 import com.shivang.crm.modules.user.dto.response.UserResponse;
 import com.shivang.crm.shared.dto.ApiResponse;
 
@@ -28,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class AuthController {
 
     private final AuthService authService;
+    private final CrmConnectDesktopController connectDesktopController;
 
     /**
      * POST /api/v1/auth/register
@@ -53,6 +55,9 @@ public class AuthController {
             HttpServletResponse response) {
 
         AuthResponse authResponse = authService.login(request, response, clientAddress(httpRequest));
+        if (authResponse != null && authResponse.getUser() != null) {
+            connectDesktopController.recordLoginBinding(httpRequest, String.valueOf(authResponse.getUser().getId()));
+        }
         return ResponseEntity.ok(ApiResponse.success(authResponse));
     }
 
@@ -100,6 +105,7 @@ public class AuthController {
             HttpServletResponse response) {
 
         authService.logout(request, response);
+        connectDesktopController.clearBinding(request, response);
         return ResponseEntity.ok(ApiResponse.success("Logged out successfully"));
     }
 

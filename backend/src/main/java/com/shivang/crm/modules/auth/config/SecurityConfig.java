@@ -86,6 +86,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/refresh",
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/forgot-password",
+                                "/api/v1/connect/desktop/begin",
                                 "/api/v1/webhooks/connectors/**",
                                 "/api/v1/records/webhooks/**",
                                 "/actuator/**",

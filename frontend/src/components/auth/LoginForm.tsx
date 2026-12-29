@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMutation } from "@tanstack/react-query";
 import { authApi } from "@/lib/api/auth";
+import { api } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/authStore";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -34,6 +35,32 @@ export function LoginForm() {
   const router = useRouter();
   const setAuth = useAuthStore((state) => state.setAuth);
   const [showPassword, setShowPassword] = useState(false);
+  const [desktopBound, setDesktopBound] = useState(false);
+  const [showApproval, setShowApproval] = useState(false);
+  const [userCode, setUserCode] = useState("");
+  const [approving, setApproving] = useState(false);
+  const [approvalError, setApprovalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash || "";
+    if (!hash || hash.indexOf("desktop_auth=") === -1) return;
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    const attemptId = params.get("desktop_auth");
+    const state = params.get("desktop_state");
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    if (!attemptId || !state) return;
+    (async () => {
+      try {
+        await api.post("/connect/desktop/begin", { desktopAuth: attemptId, desktopState: state });
+        setDesktopBound(true);
+      } catch (e) {
+        toast.error("Desktop sign-in request could not be verified. Please start again from the desktop app.");
+      }
+    })();
+  }, []);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema) as any,
@@ -59,7 +86,11 @@ export function LoginForm() {
       toast.success(`Welcome back, ${userName}!`);
       
       // Entry resolver performs the permission-driven default redirect.
-      router.replace("/dashboard");
+      if (desktopBound) {
+        setShowApproval(true);
+      } else {
+        router.replace("/dashboard");
+      }
     },
     onError: (error: unknown) => {
       const responseError = error as {
@@ -80,6 +111,50 @@ export function LoginForm() {
     // Omit rememberMe if your LoginRequest type doesn't include it
     const { rememberMe, ...loginData } = values;
     mutation.mutate(loginData as LoginRequest);
+  }
+
+  async function handleApprove() {
+    setApproving(true);
+    setApprovalError(null);
+    try {
+      const res = await api.post("/connect/desktop/authorize", { userCode });
+      const callbackUrl = res.data?.data?.callbackUrl ?? res.data?.callbackUrl;
+      if (callbackUrl) {
+        window.location.href = callbackUrl;
+      } else {
+        setApprovalError("Approval failed. Please try again.");
+      }
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { error?: { message?: string }; message?: string } } };
+      setApprovalError(err.response?.data?.error?.message || err.response?.data?.message || "Approval failed. Please try again.");
+    } finally {
+      setApproving(false);
+    }
+  }
+
+  if (showApproval) {
+    return (
+      <Card className="w-full shadow-xl border-0 sm:border sm:shadow-sm">
+        <CardHeader className="space-y-1 pb-4 text-center sm:text-left">
+          <CardTitle className="text-2xl font-bold tracking-tight">Approve desktop sign-in</CardTitle>
+          <CardDescription className="text-base">
+            Enter the code shown in your desktop app to authorize this sign-in.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="userCode" className="text-sm font-medium">User code</label>
+            <Input id="userCode" value={userCode} onChange={(e) => setUserCode(e.target.value)} placeholder="Enter code" />
+          </div>
+          {approvalError && (
+            <div className="text-sm text-destructive">{approvalError}</div>
+          )}
+          <Button className="w-full" onClick={handleApprove} disabled={approving || !userCode}>
+            {approving ? "Approving..." : "Approve"}
+          </Button>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
